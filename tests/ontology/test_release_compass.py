@@ -50,7 +50,7 @@ DATATYPE_PROPERTIES = {
     RC.unit: (None, XSD.string),
     RC.statistic: (AI2CORE.Metric, XSD.string),
     RC.value: (AI2CORE.Metric, XSD.decimal),
-    RC.request_count: (AI2CORE.Metric, XSD.decimal),
+    RC.weight: (AI2CORE.Metric, XSD.decimal),
     RC.field_path: (AI2CORE.Metric, XSD.string),
     RC.meets_target: (AI2CORE.Metric, XSD.boolean),
     RC.excluded_reason: (AI2CORE.Metric, XSD.string),

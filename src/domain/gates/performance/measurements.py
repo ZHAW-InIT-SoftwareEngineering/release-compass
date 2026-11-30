@@ -3,21 +3,13 @@
 This is the only module that knows which performance metrics are scored.
 """
 
+from src.domain.gates.gate import GateKind
 from src.domain.gates.performance.performance_gate import (
     PerformanceGate,
     TransactionPerformance,
 )
 from src.domain.scoring import Measure, Measurement
 
-# Names the gate in stored reports and in its target configuration.
-GATE_TYPE = "performance"
-
-# Metrics a target may name, and the fields each may aggregate on.
-SUPPORTED = {
-    "response_time": ("mean", "p50", "p90", "maximum"),
-    "request_outcomes": ("failure_rate_percent",),
-    "throughput": ("tps",),
-}
 # Measured once for the whole run; all other metrics per transaction, since
 # per-transaction throughput reflects the load mix, not system quality.
 RUN_METRICS = ("throughput",)
@@ -45,8 +37,6 @@ def _read(
 
 def performance_measure(gate: PerformanceGate) -> Measure:
     def measure(metric: str, aggregation: str) -> list[Measurement]:
-        if aggregation not in SUPPORTED.get(metric, ()):
-            raise ValueError(f"Unsupported performance measure {metric}.{aggregation}")
         if metric in RUN_METRICS:
             return [
                 Measurement(
@@ -65,3 +55,15 @@ def performance_measure(gate: PerformanceGate) -> Measure:
         ]
 
     return measure
+
+
+KIND = GateKind(
+    name="performance",
+    gate=PerformanceGate,
+    read=performance_measure,
+    supported={
+        "response_time": ("mean", "p50", "p90", "maximum"),
+        "request_outcomes": ("failure_rate_percent",),
+        "throughput": ("tps",),
+    },
+)

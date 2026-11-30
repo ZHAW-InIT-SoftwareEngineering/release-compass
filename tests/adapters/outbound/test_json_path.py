@@ -31,6 +31,27 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(resolve("$.start", item, ROOT), "t0")
         self.assertEqual(resolve('$.stats[name=@name]["p0.9"]', item, ROOT), 2)
 
+    def test_descendants_are_collected_at_any_depth(self):
+        document = {
+            "results": [
+                {
+                    "tests": [{"name": "root"}],
+                    "suites": [
+                        {
+                            "tests": [{"name": "a"}],
+                            "suites": [{"tests": [{"name": "b"}], "suites": []}],
+                        }
+                    ],
+                },
+                {"tests": [], "suites": [{"tests": [{"name": "c"}]}]},
+            ]
+        }
+        tests = resolve("results..tests", document, document)
+        assert isinstance(tests, list)
+        self.assertEqual([test["name"] for test in tests], ["root", "a", "b", "c"])
+        self.assertEqual(resolve("..name", {"name": "x"}, {}), ["x"])
+        self.assertEqual(resolve("results..missing", document, document), [])
+
     def test_errors(self):
         for path, message in (
             ("missing", "Key 'missing' not found"),

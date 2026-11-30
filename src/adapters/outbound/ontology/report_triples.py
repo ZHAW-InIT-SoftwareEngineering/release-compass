@@ -48,9 +48,8 @@ def report_triples(report: Report) -> Graph:
                 Literal(report.source_fingerprint),
             )
         )
-    for path in dict.fromkeys([report.source_path, *report.source_paths]):
-        if path is not None:
-            graph.add((node, RELEASE_COMPASS.source_path, Literal(path)))
+    for path in dict.fromkeys(report.source_paths):
+        graph.add((node, RELEASE_COMPASS.source_path, Literal(path)))
     for gate in report.gates:
         graph += gate_triples(gate, report.report_id)
     return graph

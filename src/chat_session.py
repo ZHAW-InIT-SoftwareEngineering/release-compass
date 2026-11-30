@@ -10,14 +10,18 @@ from src.adapters.outbound.html_report import HTMLReport
 from src.adapters.outbound.ontology.turtle_kb import TurtleKB
 from src.adapters.outbound.sqlite.sqlite_db import SQLiteDB
 from src.adapters.outbound.yaml_target_source import YamlTargetSource
-from src.application.performance_assessment import build_performance_assessment_service
+from src.application.gate_assessment import build_assessment_service
 from src.application.ports.outbound.report_questions import ReportQuestions
 from src.application.ports.outbound.report_repository import ReportRepository
 from src.application.use_cases.answer_report_questions import (
     ReportNotFoundError,
     ReportQuestionService,
 )
-from src.application.use_cases.import_reports import ReportInput, import_reports
+from src.application.use_cases.import_reports import (
+    GateInput,
+    ReportInput,
+    import_reports,
+)
 from src.configs.application.local import SystemConfig, load_local_config
 from src.configs.cicd.github_dispatch_config import load_github_dispatch_config
 from src.configs.env import read_env_file
@@ -34,7 +38,6 @@ from src.llm.llm import init_llm
 CICD_CONFIG_PATH = Path("configs/cicd/github_dispatch.yaml")
 LLM_CONFIG_PATH = Path("configs/llm/openrouter.yaml")
 LOCAL_CONFIG_PATH = Path("configs/application/local.yaml")
-PERFORMANCE_CONFIG_PATH = Path("configs/gates/performance/performance_gate.yaml")
 
 
 @dataclass(frozen=True)
@@ -78,10 +81,12 @@ def build_chat_session() -> ChatSession:
     reports = import_reports(
         [
             ReportInput(
-                item.path,
+                {
+                    gate_type: GateInput(gate.path, gate.source)
+                    for gate_type, gate in item.gates.items()
+                },
                 item.generated_at_date,
                 item.generated_at_time,
-                source=item.source,
             )
             for item in local_config.data.reports
         ],
@@ -96,8 +101,12 @@ def build_chat_session() -> ChatSession:
     if not reports:
         raise ValueError("At least one stored report is required for chat")
     current_report = max(reports, key=report_order)
-    assessment = build_performance_assessment_service(
-        repository, YamlTargetSource(PERFORMANCE_CONFIG_PATH).targets()
+    assessment = build_assessment_service(
+        repository,
+        {
+            gate_type: YamlTargetSource(path).targets()
+            for gate_type, path in local_config.gates.items()
+        },
     )
 
     assessment.prepare()

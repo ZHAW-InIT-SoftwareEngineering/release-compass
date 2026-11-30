@@ -27,7 +27,7 @@ from src.configs.ingestion.html_mapping import (
     Transform,
     Value,
 )
-from src.domain.gates.performance.performance_gate import PerformanceGate
+from src.domain.gates.registry import gate_class
 from src.domain.report import Report
 
 
@@ -111,18 +111,22 @@ def _field_value(mapping: object, hint: object, item: object, root: object):
                 for element in _list(mapping.for_each, item, root)
             ]
         case DictMapping():
-            target = _dataclass_in(hint)
-            return {
-                str(_value(mapping.key, element, root)): _build(
-                    mapping.item, target, element, root
-                )
-                for element in _list(mapping.for_each, item, root)
-            }
+            return _dict(mapping, _dataclass_in(hint), item, root)
         case dict():
             return {key: _value(value, item, root) for key, value in mapping.items()}
         case BaseModel():
             return _build(mapping, _dataclass_in(hint), item, root)
     raise TypeError(f"Unsupported mapping {mapping!r}")
+
+
+def _dict(mapping: DictMapping, target: type, item: object, root: object) -> dict:
+    built = {}
+    for element in _list(mapping.for_each, item, root):
+        key = str(_value(mapping.key, element, root))
+        if key in built:
+            raise ValueError(f"Duplicate key {key!r} in {mapping.for_each!r}")
+        built[key] = _build(mapping.item, target, element, root)
+    return built
 
 
 def _list(path: str, item: object, root: object) -> list:
@@ -155,7 +159,10 @@ class HTMLReport:
         self.mappings = dict(mappings)
 
     def ingest(self, report_path: str | Path, source: str) -> Report:
-        """Normalize the ``source`` report at ``report_path`` into domain evidence."""
+        """Normalize the ``source`` report at ``report_path`` into domain evidence.
+
+        The report holds the one gate the source's mapping fills (ADR 0018).
+        """
 
         mapping = self.mappings.get(source)
         if mapping is None:
@@ -164,10 +171,9 @@ class HTMLReport:
         try:
             data = _extract(path.read_text(encoding="utf-8"), mapping.extractor)
             report = _build(mapping.report, Report, data, data)
-            report.gates = [
-                _build(mapping.performance_gate, PerformanceGate, data, data)
-            ]
+            gate_type, gate_mapping = mapping.gates.gate()
+            report.gates = [_build(gate_mapping, gate_class(gate_type), data, data)]
         except ValueError as error:
             raise ValueError(f"Cannot ingest {path} as {source!r}: {error}") from error
-        report.source_path = str(path)
+        report.source_paths = [str(path)]
         return report
