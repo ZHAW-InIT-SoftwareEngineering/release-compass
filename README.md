@@ -22,6 +22,18 @@ uv run python -m src.main                        # 4. import reports and start t
 See [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
 for other install methods, and [Environment](#environment) for the `.env` file.
 
+## Documentation
+
+Detailed guides live in the [wiki](docs/wiki/README.md); design decisions in
+the [ADRs](docs/adrs/).
+
+| Page | Covers |
+| --- | --- |
+| [Configuration](docs/wiki/configuration.md) | Config files, how they relate, what a change does |
+| [Report sources](docs/wiki/report_sources.md) | Supported report types, ingestion, adding a source |
+| [Gates and metrics](docs/wiki/gates_and_metrics.md) | Supported gates and metrics, scoring, adding a metric |
+| [Adding a gate type](docs/wiki/add_gate.md) | Step-by-step guide for a new quality gate |
+
 ## Architecture
 
 ```mermaid
@@ -155,8 +167,9 @@ report (e.g. from Cypress) for `functionality`.
    the image first, since `configs/` is baked in.
 
 A report from another tool needs its own mapping file under
-`configs/ingestion/` registered in `ingestion.mappings`. A new gate type is
-described step by step in [docs/add_gate/ADD_GATE.md](docs/add_gate/ADD_GATE.md).
+`configs/ingestion/` registered in `ingestion.mappings`
+([Report sources](docs/wiki/report_sources.md)). A new gate type is
+described step by step in [Adding a gate type](docs/wiki/add_gate.md).
 
 ### Application config
 

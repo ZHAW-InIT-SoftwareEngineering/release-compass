@@ -1,11 +1,17 @@
 # Adding a gate type
 
-Step-by-step guide for adding a new gate type, such as `security`, or a new
-source tool for an existing gate. The worked example is the functionality
-gate (Mochawesome/Cypress reports, ADR 0017), added next to the performance
-gate (Locust, ADR 0012).
+Step-by-step guide for adding a new gate type, such as `security`. The
+worked example is the functionality gate (Mochawesome/Cypress reports,
+ADR 0017), added next to the performance gate (Locust, ADR 0012).
+
+- Only a new tool for an existing gate:
+  [Report sources](report_sources.md#adding-a-new-report-source).
+- Only a new metric for an existing gate:
+  [Gates and metrics](gates_and_metrics.md#adding-a-metric).
 
 ## Concepts
+
+See also the [glossary](README.md#glossary).
 
 - A **report** is one evaluated system state. It holds one **gate run** per
   gate type, and each gate run comes from exactly one source file
@@ -166,4 +172,5 @@ outcome before starting the chat.
 
 ## Adding only a new source for an existing gate
 
-Follow steps 1, 7 and 8 only, e.g. a JUnit mapping for `functionality`.
+Follow steps 1, 7 and 8 only, e.g. a JUnit mapping for `functionality`. See
+[Report sources](report_sources.md#adding-a-new-report-source).
