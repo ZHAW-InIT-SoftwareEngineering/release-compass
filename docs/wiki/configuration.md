@@ -13,16 +13,18 @@ startup, so a wrong value stops the agent before anything is imported.
 | `configs/application/local.yaml` | Store, sources, required gates, reports to import | `src/configs/application/local.py` | `src/chat_session.py` |
 | `configs/ingestion/<source>.yaml` | How one tool's HTML is turned into one gate | `src/configs/ingestion/html_mapping.py` | via `ingestion.mappings` |
 | `configs/gates/<gate>/<gate>_gate.yaml` | Targets and thresholds of one gate | `src/configs/gates/targets.py` | via `gates` |
-| `configs/llm/openrouter.yaml` | LLM endpoint and parameters | `src/configs/llm/llm_config.py` | `src/chat_session.py` |
+| `configs/llm/<provider>.yaml` | LLM endpoint and parameters: `openrouter` (default) or `sglang` (self-hosted, ADR 0016) | `src/configs/llm/llm_config.py` | via `system.llm` |
 | `configs/cicd/github_dispatch.yaml` | Target of `cicd_tool` | `src/configs/cicd/github_dispatch_config.py` | `src/chat_session.py` |
 | `configs/trace/trace.yaml` | Phoenix tracing | `src/configs/trace/trace_config.py` | `src/main.py` |
 | `.env` | Secrets (API key, GitHub token) | `src/configs/env.py` | named by `api_key_env` / `token_env` |
 
-The paths of the LLM, CI/CD, trace and application configs are fixed in
-code. `local.yaml` is the hub that points to all other report-related files:
+The paths of the CI/CD, trace and application configs are fixed in code.
+`local.yaml` is the hub that points to the LLM config and all
+report-related files:
 
 ```text
 configs/application/local.yaml
+├── system.llm          configs/llm/openrouter.yaml or sglang.yaml
 ├── ingestion.mappings  source → configs/ingestion/<source>.yaml
 ├── gates               gate   → configs/gates/<gate>/<gate>_gate.yaml
 └── data.reports        report → per gate: { path: data/raw/reports/…html, source }
@@ -42,6 +44,7 @@ accept only their known fields but ignore extra keys and fill in defaults.
 | `system.store` | `knowledge_base` (default) or `sqlite` |
 | `system.kb_dir` | Folder of the Turtle files; required for `knowledge_base` |
 | `system.db_path` | SQLite file; required for `sqlite` |
+| `system.llm` | LLM config file; default `configs/llm/openrouter.yaml`, or `configs/llm/sglang.yaml` (see [Self-hosted LLM](../../README.md#self-hosted-llm)) |
 | `ingestion.mappings` | Source name → mapping YAML. Every `source` used in `data.reports` must be listed. |
 | `gates` | Required gate type → targets YAML. A report passes only if every gate listed here is present and passes (ADR 0005). Every gate type used in `data.reports` must be listed. |
 | `data.reports` | Reports to import, in chronological order. Each has `gates: {<gate>: {path, source}}` and optional fallback `generated_at_date` / `generated_at_time` (both or neither), used only if no file states a timestamp. |
@@ -76,7 +79,7 @@ The current performance values are placeholders, not agreed requirements
 
 | File | Keys |
 | --- | --- |
-| `configs/llm/openrouter.yaml` | `model_name`, `base_url` (any OpenAI-compatible API, ADR 0001), `api_key_env`, `temperature` (default 0.7), `max_completion_tokens` (1–8000), `max_retries` (2–4) |
+| `configs/llm/openrouter.yaml`, `configs/llm/sglang.yaml` | `model_name`, `base_url` (any OpenAI-compatible API, ADR 0001), `api_key_env`, `temperature` (default 0.7), `max_completion_tokens` (1–8000), `max_retries` (2–4) |
 | `configs/cicd/github_dispatch.yaml` | `owner`, `repo`, `event_type`, `token_env`, `timeout_seconds` (default 10), `api_url` (default `https://api.github.com`) |
 | `configs/trace/trace.yaml` | `enabled`, `auto_start`, `startup_timeout_seconds`, `endpoint`, `project_name`, `service_name`, `export_timeout_seconds` |
 
