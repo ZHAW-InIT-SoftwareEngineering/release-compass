@@ -13,35 +13,7 @@ Both stages read and write **one JSON file** (default: `answers/eval_answers.jso
 
 ---
 
-## 1. Directory layout
-
-```
-release-compass/
-├── answers/                      # evaluation output (mounted into the container)
-│   └── eval_answers.json
-├── docker/
-│   ├── Dockerfile
-│   └── compose.yaml
-├── .cache/huggingface/           # downloaded scoring models (mounted, git-ignored)
-├── pyproject.toml
-├── uv.lock
-└── src/
-    ├── main.py                   # CLI entry point
-    ├── eval_worker.py            # runs every scenario
-    └── evaluation/
-        ├── conversation_asker.py # asks one question in a fresh chat thread
-        ├── generate.py           # stage 1: answers file handling
-        ├── score.py              # stage 2: metrics and summary
-        └── data/
-            ├── _example/         # folders starting with "_" or "." are ignored
-            └── TS1/              # one folder = one scenario
-                ├── config.yaml
-                └── cases.jsonl
-```
-
----
-
-## 2. Defining test scenarios
+## 1. Defining test scenarios
 
 A **scenario** is a folder in `src/evaluation/data/`. It contains:
 
@@ -86,13 +58,11 @@ One test case per line:
 | `question` | yes | The prompt sent to the chatbot. |
 | `gold_answer` | yes | The reference answer. A gold answer starting with `TODO` aborts the run before any LLM call. |
 | `tags` | no | List of labels, copied to the output. |
-| `requirement_id` | no | Copied to the output. |
-
-Validation happens up front for all scenarios: duplicate `case_id`s inside one file and `TODO` gold answers stop the run before any LLM call is made.
+Case ids need to be unique. The evaluation checks whether the case id exists in the output file and skips it if it already exists. Also validation happens up front for all scenarios: duplicate case_ids inside one file and TODO gold answers stop the run before any LLM call is made.
 
 ---
 
-## 3. Running the evaluation
+## 2. Running the evaluation
 
 ### Prerequisites
 
@@ -138,7 +108,7 @@ Relative paths such as `answers/...` are relative to the container's working dir
 
 ---
 
-## 4. The answers file
+## 3. The answers file
 
 Everything is stored in one JSON document:
 
@@ -197,7 +167,7 @@ Everything is stored in one JSON document:
 
 ---
 
-## 5. Metrics
+## 4. Metrics
 
 For each case, the chatbot `answer` is compared with the `gold_answer`.
 
@@ -214,7 +184,7 @@ NLI input is truncated to 512 tokens. Very long answers are only partially check
 
 ---
 
-## 6. Installing the scoring dependencies
+## 5. Installing the scoring dependencies
 
 The scoring libraries (`rouge-score`, `sentence-transformers`, `transformers`, `torch`) are large and only needed for scoring. They are an **optional extra** called `eval` and are not part of the normal chat image.
 
@@ -294,7 +264,7 @@ services:
 
 ---
 
-## 7. How it works internally
+## 6. How it works internally
 
 1. `main.py --eval` calls `run_eval_worker`, which discovers the scenarios and validates all case files.
 2. The worker creates the answers file (`{"summary": null, "cases": []}`) if it does not exist.
