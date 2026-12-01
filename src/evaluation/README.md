@@ -12,6 +12,18 @@ The evaluation has two independent stages:
 Both stages read and write **one JSON file** (default: `answers/eval_answers.json`).
 
 ---
+Quickstart
+
+To start the evaluation for the preset test cases run the following commands:
+
+```powershell
+docker compose -f docker/compose.yaml build
+docker compose -f docker/compose.yaml run --rm agent-eval --eval --score
+```
+
+This will run the evaluation and the scoring on the current chat bot with the existing test cases. The output of the evaluated file can be found in the answers folder and is stored in the eval_answers.json file if not a different output file was given. 
+
+---
 
 ## 1. Defining test scenarios
 
