@@ -3,22 +3,107 @@ system:
   store: knowledge_base
   kb_dir: data/kb
   db_path: data/database/release_compass.sqlite3
+  # llm: configs/llm/sglang.yaml  # self-hosted on an NVIDIA GPU
+  llm: configs/llm/openrouter.yaml
 
 ingestion:
   mappings:
     locust: configs/ingestion/locust.yaml
+    mochawesome: configs/ingestion/mochawesome.yaml
 
+# Required gate types and their targets (ADR 0005, ADR 0012).
+gates:
+  performance: configs/gates/performance/performance_gate.yaml
+  functionality: configs/gates/functionality/functionality_gate.yaml
+
+# One report per TeaStore scenario, one file per gate (ADR 0018), in
+# chronological order. Scenarios without a Locust run have no performance
+# gate, so they cannot pass.
 data:
   reports:
-    - path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original.html
-      source: locust
-    - path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_1.html
-      source: locust
-    - path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_2.html
-      source: locust
-    - path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_3.html
-      source: locust
-    - path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_4.html
-      source: locust
-
-
+    - gates:  # Original
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Original.html
+          source: mochawesome
+    - gates:  # Original_Noise_1
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_1.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Original_Noise_1.html
+          source: mochawesome
+    - gates:  # Original_Noise_2
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_2.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Original_Noise_2.html
+          source: mochawesome
+    - gates:  # Original_Noise_3
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_3.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Original_Noise_3.html
+          source: mochawesome
+    - gates:  # Original_Noise_4
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original_Noise_4.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Original_Noise_4.html
+          source: mochawesome
+    - gates:  # 5sDelay_AddShopCart
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_5sDelay_AddShopCart.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_5sDelay_AddShopCart.html
+          source: mochawesome
+    - gates:  # 1sDelay_AddShopCart
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_1sDelay_AddShopCart.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_1sDelay_AddShopCart.html
+          source: mochawesome
+    - gates:  # RandomDelay_AddShopCart
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_RandomDelay_AddShopCart.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_RandomDelay_AddShopCart.html
+          source: mochawesome
+    - gates:  # Delay_AddSpecificItemToCart
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Delay_AddSpecificItemToCart.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Delay_AddSpecificItemToCart.html
+          source: mochawesome
+    - gates:  # Navigation_Error
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Navigation_Error.html
+          source: mochawesome
+    - gates:  # WrongTotalCost
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_WrongTotalCost.html
+          source: mochawesome
+    - gates:  # FailingLogin
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_FailingLogin.html
+          source: mochawesome
+    - gates:  # FailingAddPRodToCart
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_FailingAddPRodToCart.html
+          source: mochawesome
+    - gates:  # Removed_AddCartFunction
+        performance:
+          path: data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Removed_AddCartFunction.html
+          source: locust
+        functionality:
+          path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Removed_AddCartFunction.html
+          source: mochawesome

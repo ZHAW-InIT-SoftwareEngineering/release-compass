@@ -37,7 +37,7 @@ class MetricTriplesTests(unittest.TestCase):
             RELEASE_COMPASS.field_path: Literal(LOGIN.path),
             RELEASE_COMPASS.value: Literal(Decimal("800.5"), datatype=XSD.decimal),
             RELEASE_COMPASS.unit: Literal("ms"),
-            RELEASE_COMPASS.request_count: Literal(Decimal(300), datatype=XSD.decimal),
+            RELEASE_COMPASS.weight: Literal(Decimal(300), datatype=XSD.decimal),
         }
         for prop, value in expected.items():
             with self.subTest(prop=prop):
@@ -54,7 +54,7 @@ class MetricTriplesTests(unittest.TestCase):
         for prop in (
             RELEASE_COMPASS.value,
             RELEASE_COMPASS.unit,
-            RELEASE_COMPASS.request_count,
+            RELEASE_COMPASS.weight,
         ):
             with self.subTest(prop=prop):
                 self.assertIsNone(graph.value(node, prop))

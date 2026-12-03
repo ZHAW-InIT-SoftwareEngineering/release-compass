@@ -1,5 +1,5 @@
 # One gate run's measurements of a metric statistic, ordered by source like
-# src/domain/gates/performance/measurements.py.
+# the gate's measurements module (src/domain/gates/<gate>/measurements.py).
 # Bindings: ?id (report ID), ?gate_type, ?metric, ?statistic.
 SELECT ?source ?path ?value ?unit ?weight
 WHERE {
@@ -14,6 +14,6 @@ WHERE {
     ?source_node release-compass:source_name ?source .
     OPTIONAL { ?metric_node release-compass:value ?value }
     OPTIONAL { ?metric_node release-compass:unit ?unit }
-    OPTIONAL { ?metric_node release-compass:request_count ?weight }
+    OPTIONAL { ?metric_node release-compass:weight ?weight }
 }
 ORDER BY ?source

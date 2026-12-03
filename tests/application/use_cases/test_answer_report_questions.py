@@ -8,7 +8,7 @@ from uuid import UUID
 
 from src.adapters.outbound.ontology.turtle_kb import TurtleKB
 from src.adapters.outbound.sqlite.sqlite_db import SQLiteDB
-from src.application.performance_assessment import build_performance_assessment_service
+from src.application.gate_assessment import build_assessment_service
 from src.application.use_cases.answer_report_questions import (
     ReportNotFoundError,
     ReportQuestionService,
@@ -54,7 +54,7 @@ class QuestionContract(unittest.TestCase):
         return report.report_id
 
     def assess(self) -> ReportQuestionService:
-        assessment = build_performance_assessment_service(self.store, targets())
+        assessment = build_assessment_service(self.store, {"performance": targets()})
         assessment.prepare()
         return ReportQuestionService(self.store, assessment.gates)
 

@@ -44,7 +44,5 @@ def metric_triples(
     if measurement.unit is not None:
         graph.add((node, RELEASE_COMPASS.unit, Literal(measurement.unit)))
     if measurement.weight is not None:
-        graph.add(
-            (node, RELEASE_COMPASS.request_count, decimal_literal(measurement.weight))
-        )
+        graph.add((node, RELEASE_COMPASS.weight, decimal_literal(measurement.weight)))
     return graph

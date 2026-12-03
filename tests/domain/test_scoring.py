@@ -47,7 +47,7 @@ class ScoreMetricTests(unittest.TestCase):
         )
         self.assertEqual(result.score, 1)
         self.assertTrue(result.sources[1].excluded)
-        self.assertEqual(result.sources[1].reason, "No observations")
+        self.assertEqual(result.sources[1].reason, "Zero weight")
 
     def test_missing_value_weight_or_unit_mismatch_is_unknown(self):
         for measurement, reason in (

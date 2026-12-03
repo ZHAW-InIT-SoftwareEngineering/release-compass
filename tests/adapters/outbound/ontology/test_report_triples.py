@@ -51,7 +51,6 @@ class ReportTriplesTests(unittest.TestCase):
     def test_leaves_out_unassigned_fields_and_derived_links(self):
         graph = report_triples(
             _report(
-                source_path=None,
                 source_paths=[],
                 source_fingerprint=None,
                 ingestion_sequence=None,

@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import UUID
 
 from src.adapters.outbound.sqlite.sqlite_db import SQLiteDB
-from src.domain.gates.performance.measurements import SUPPORTED, performance_measure
+from src.domain.gates.performance.measurements import KIND, performance_measure
 from tests.adapters.outbound.ontology.examples import (
     POLICY,
     REPORT_ID,
@@ -79,7 +79,7 @@ class SQLiteDBTests(unittest.TestCase):
         self.store_example()
         repository = self.reopen()
         measure = performance_measure(performance_gate())
-        for metric, statistics in SUPPORTED.items():
+        for metric, statistics in KIND.supported.items():
             for statistic in statistics:
                 with self.subTest(metric=metric, statistic=statistic):
                     self.assertEqual(
