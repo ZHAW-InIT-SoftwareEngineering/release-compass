@@ -166,7 +166,7 @@ class SQLiteDB:
                 report.source_fingerprint,
             ),
         )
-        self._insert_paths(report.report_id, [report.source_path, *report.source_paths])
+        self._insert_paths(report.report_id, report.source_paths)
         for gate in report.gates:
             gate_type = gate_kind(gate).name
             self._connection.execute(
@@ -190,10 +190,10 @@ class SQLiteDB:
                 ],
             )
 
-    def _insert_paths(self, report_id: UUID, paths: Iterable[str | None]) -> None:
+    def _insert_paths(self, report_id: UUID, paths: Iterable[str]) -> None:
         self._connection.executemany(
             "INSERT OR IGNORE INTO source_paths VALUES (?, ?)",
-            [(str(report_id), path) for path in paths if path is not None],
+            [(str(report_id), path) for path in paths],
         )
 
     # Assessment

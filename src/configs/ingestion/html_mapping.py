@@ -168,6 +168,56 @@ class PerformanceGateMapping(_Strict):
     transactions: DictMapping[TransactionPerformanceMapping] | None
 
 
+class TestOutcomesMapping(_Strict):
+    tests: Value
+    passed: Value
+    failed: Value
+    pending: Value
+    skipped: Value
+
+
+class TestCaseResultMapping(_Strict):
+    name: Value
+    passed: Value
+    failed: Value
+    pending: Value
+    skipped: Value
+    duration_ms: Value | None
+    supporting_evidence: dict[str, Value]
+
+
+class FunctionalityGateMapping(_Strict):
+    test_outcomes: TestOutcomesMapping | None
+    tests: DictMapping[TestCaseResultMapping] | None
+
+
+class GateMappings(_Strict):
+    """The one gate a source fills, named by its gate type (ADR 0011)."""
+
+    performance: PerformanceGateMapping | None = None
+    functionality: FunctionalityGateMapping | None = None
+
+    @model_validator(mode="after")
+    def _check_one_gate(self):
+        if len(self._mapped()) != 1:
+            raise ValueError(
+                f"Map exactly one gate, one of {', '.join(type(self).model_fields)}"
+            )
+        return self
+
+    def _mapped(self) -> list[tuple[str, BaseModel]]:
+        return [
+            (name, mapping)
+            for name in type(self).model_fields
+            if (mapping := getattr(self, name)) is not None
+        ]
+
+    def gate(self) -> tuple[str, BaseModel]:
+        """The mapped gate type and its mapping."""
+        (mapped,) = self._mapped()
+        return mapped
+
+
 class ReportMapping(_Strict):
     generated_at_date: Value | None
     generated_at_time: Value | None
@@ -176,7 +226,7 @@ class ReportMapping(_Strict):
 class HtmlMappingConfig(_Strict):
     extractor: Extractor
     report: ReportMapping
-    performance_gate: PerformanceGateMapping
+    gates: GateMappings
 
 
 def load_html_mapping(path: Path) -> HtmlMappingConfig:

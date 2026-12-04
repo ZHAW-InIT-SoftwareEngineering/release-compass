@@ -21,7 +21,7 @@
 # ai2core:Metric, ai2core:Source) are referenced by IRI, not redeclared.
 
 release-compass:Report rdf:type owl:Class ;
-    rdfs:comment "One imported test report (one HTML source) containing quality gate runs."@en .
+    rdfs:comment "One evaluated system state: an imported test report built from one source file per quality gate run (ADR 0018)."@en .
 
 release-compass:MetricAssessment rdf:type owl:Class ;
     rdfs:comment "The result of scoring one gate run against one target under one assessment version (ADR 0012)."@en .
@@ -113,7 +113,7 @@ release-compass:ingestion_sequence rdf:type owl:DatatypeProperty , owl:Functiona
 release-compass:source_fingerprint rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain release-compass:Report ;
     rdfs:range  xsd:string ;
-    rdfs:comment "SHA-256 of the source HTML bytes."@en .
+    rdfs:comment "SHA-256 over the sorted SHA-256 hashes of the report's source files (ADR 0018)."@en .
 
 release-compass:source_path rdf:type owl:DatatypeProperty ;   # not functional: aliases (ADR 0008)
     rdfs:domain release-compass:Report ;
@@ -128,7 +128,7 @@ release-compass:is_root rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
 release-compass:gate_type rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain ai2core:QualityGate ;
     rdfs:range  xsd:string ;
-    rdfs:comment "Which kind of gate ran, e.g. performance."@en .
+    rdfs:comment "Which kind of gate ran, e.g. performance or functionality."@en .
 
 release-compass:executed_at rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain ai2core:QualityGate ;
@@ -138,7 +138,7 @@ release-compass:executed_at rdf:type owl:DatatypeProperty , owl:FunctionalProper
 release-compass:source_name rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain ai2core:Source ;
     rdfs:range  xsd:string ;
-    rdfs:comment "Transaction name as in the report, or overall for run-level metrics."@en .
+    rdfs:comment "What was measured, as named in the report: a transaction or test, or overall for run-level metrics."@en .
 
 # Shared by Metric and Target, so no rdfs:domain.
 release-compass:metric_name rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
@@ -160,10 +160,10 @@ release-compass:value rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:range  xsd:decimal ;
     rdfs:comment "The measured value; absent when the report lacks it."@en .
 
-release-compass:request_count rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+release-compass:weight rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain ai2core:Metric ;
     rdfs:range  xsd:decimal ;
-    rdfs:comment "Weight of the value in scoring, e.g. the transaction's request count (ADR 0012)."@en .
+    rdfs:comment "Weight of the value in scoring, e.g. a transaction's request count or 1 per executed test; 0 excludes it (ADR 0012, ADR 0017)."@en .
 
 release-compass:field_path rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain ai2core:Metric ;

@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 
 class SystemConfig(BaseModel):
@@ -28,9 +28,17 @@ class IngestionConfig(BaseModel):
     mappings: dict[str, Path]
 
 
-class ReportInputConfig(BaseModel):
+class GateInputConfig(BaseModel):
+    """The source file filling one gate of a report (ADR 0018)."""
+
     path: Path
     source: str
+
+
+class ReportInputConfig(BaseModel):
+    # Gate type -> its source file; at least one gate.
+    gates: dict[str, GateInputConfig] = Field(min_length=1)
+    # Fallback when no source file states its timestamp (ADR 0009).
     generated_at_date: str | None = None
     generated_at_time: str | None = None
 
@@ -42,16 +50,24 @@ class DataConfig(BaseModel):
 class LocalConfig(BaseModel):
     system: SystemConfig
     ingestion: IngestionConfig
+    # Required gate type -> its targets file (ADR 0005, ADR 0012).
+    gates: dict[str, Path] = Field(min_length=1)
     data: DataConfig
 
     @model_validator(mode="after")
-    def _check_report_sources(self):
+    def _check_report_gates(self):
         for report in self.data.reports:
-            if report.source not in self.ingestion.mappings:
-                raise ValueError(
-                    f"Report {report.path} uses source {report.source!r} "
-                    "without an ingestion mapping"
-                )
+            for gate_type, item in report.gates.items():
+                if gate_type not in self.gates:
+                    raise ValueError(
+                        f"Report {item.path} fills gate {gate_type!r} "
+                        "without configured targets"
+                    )
+                if item.source not in self.ingestion.mappings:
+                    raise ValueError(
+                        f"Report {item.path} uses source {item.source!r} "
+                        "without an ingestion mapping"
+                    )
         return self
 
 

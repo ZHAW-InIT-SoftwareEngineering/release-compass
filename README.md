@@ -1,9 +1,10 @@
 # release-compass
 
 release-compass is a conversational agent harness for DevOps release decisions.
-It imports load-test reports of a system under test (currently Locust HTML
-reports), stores them in an ontology-based knowledge base (or SQLite), and
-checks each report deterministically against configured performance gates and
+It imports test reports of a system under test (Locust load-test and
+Mochawesome/Cypress functional-test HTML reports), stores them in an
+ontology-based knowledge base (or SQLite), and checks each report
+deterministically against configured performance and functionality gates and
 the last accepted baseline. In a terminal chat, an LLM agent explains these
 results (gate outcomes, metric deltas, report history) and can trigger a CI/CD
 action, but only after explicit human approval. Agent runs are traced in
@@ -20,6 +21,18 @@ uv run python -m src.main                        # 4. import reports and start t
 
 See [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
 for other install methods, and [Environment](#environment) for the `.env` file.
+
+## Documentation
+
+Detailed guides live in the [wiki](docs/wiki/README.md); design decisions in
+the [ADRs](docs/adrs/).
+
+| Page | Covers |
+| --- | --- |
+| [Configuration](docs/wiki/configuration.md) | Config files, how they relate, what a change does |
+| [Report sources](docs/wiki/report_sources.md) | Supported report types, ingestion, adding a source |
+| [Gates and metrics](docs/wiki/gates_and_metrics.md) | Supported gates and metrics, scoring, adding a metric |
+| [Adding a gate type](docs/wiki/add_gate.md) | Step-by-step guide for a new quality gate |
 
 ## Architecture
 
@@ -196,7 +209,7 @@ is running.
 | File | Configures |
 | --- | --- |
 | `configs/application/local.yaml` | Report inputs, storage backend, fallback timestamps (see [below](#application-config)) |
-| `configs/gates/performance/performance_gate.yaml` | Metric acceptance thresholds |
+| `configs/gates/<gate>/<gate>_gate.yaml` | Metric acceptance thresholds per gate type (performance, functionality) |
 | `configs/ingestion/*.yaml` | How values are extracted from each tool's HTML report |
 | `configs/llm/openrouter.yaml`, `configs/llm/sglang.yaml` | LLM endpoint settings, selected by `system.llm`; the named API key is read from `.env` (see [Environment](#environment), [Self-hosted LLM](#self-hosted-llm)) |
 | `configs/cicd/github_dispatch.yaml` | GitHub repository and `repository_dispatch` event type triggered by `cicd_tool`; its named token is read from `.env` |
@@ -204,15 +217,22 @@ is running.
 
 ### Adding a report
 
-1. Export the load-test report as HTML (currently Locust's HTML report).
-2. Place the file under `data/raw/reports/` (e.g. `data/raw/reports/<project>/<name>.html`).
-3. Add an entry with its `path` and `source` to `data.reports` in
-   `configs/application/local.yaml`, in chronological order.
+A report is one evaluated system state; each of its gates is filled by one
+HTML file (ADR 0018): a Locust report for `performance`, a Mochawesome
+report (e.g. from Cypress) for `functionality`.
+
+1. Export each tool's report as HTML.
+2. Place the files under `data/raw/reports/` (e.g. `data/raw/reports/<project>/<name>.html`).
+3. Add one entry to `data.reports` in `configs/application/local.yaml` that
+   lists, per gate type, the file's `path` and `source`; keep entries in
+   chronological order.
 4. Run the agent; startup imports reports not yet stored. In Docker, rebuild
    the image first, since `configs/` is baked in.
 
 A report from another tool needs its own mapping file under
-`configs/ingestion/` registered in `ingestion.mappings`.
+`configs/ingestion/` registered in `ingestion.mappings`
+([Report sources](docs/wiki/report_sources.md)). A new gate type is
+described step by step in [Adding a gate type](docs/wiki/add_gate.md).
 
 ### Application config
 
@@ -228,14 +248,24 @@ system:
   llm: configs/llm/openrouter.yaml  # or configs/llm/sglang.yaml
 
 ingestion:
-  mappings:
-    locust: configs/ingestion/locust.yaml   # source name -> HTML mapping
+  mappings:                                       # source name -> HTML mapping
+    locust: configs/ingestion/locust.yaml
+    mochawesome: configs/ingestion/mochawesome.yaml
+
+gates:                                            # required gate type -> targets
+  performance: configs/gates/performance/performance_gate.yaml
+  functionality: configs/gates/functionality/functionality_gate.yaml
 
 data:
   reports:
-    - path: data/raw/reports/<...>/Locust_TeaStore_Report_Original.html
-      source: locust
-      # Optional fallback, only used if the report has no timestamp itself;
+    - gates:                                      # gate type -> its source file
+        performance:
+          path: data/raw/reports/<...>/Locust_TeaStore_Report_Original.html
+          source: locust
+        functionality:
+          path: data/raw/reports/<...>/Cypress_TeaStore_Report_Original.html
+          source: mochawesome
+      # Optional fallback, only used if no file has a timestamp itself;
       # both fields must be given together.
       # generated_at_date: "2026-09-02"
       # generated_at_time: "10:00:00"
@@ -246,11 +276,18 @@ data:
 - `system.llm` selects the LLM endpoint config; it defaults to OpenRouter (see
   [Self-hosted LLM](#self-hosted-llm)).
 - `ingestion.mappings` maps each source name to a mapping file that describes
-  how values are extracted from that tool's HTML report (e.g.
-  `configs/ingestion/locust.yaml` for Locust).
-- `data.reports` lists the HTML report files to import. Each `source` must be a
-  key in `ingestion.mappings`. Every report needs a complete generated-at
-  timestamp, either from the report itself or from the fallback fields.
+  how values are extracted from that tool's HTML report into exactly one gate
+  (e.g. `configs/ingestion/locust.yaml` for Locust).
+- `gates` lists the required gate types and their targets. A report passes
+  only if every one of them is present and passes (ADR 0005); a report
+  without a configured gate stays `unknown` unless another gate fails.
+- `data.reports` lists the reports to import, each with one file per gate.
+  Each gate type must be a key in `gates`, each `source` a key in
+  `ingestion.mappings`. A report's timestamp is the latest one among its
+  files, or the fallback fields if no file states one.
+- A report's identity is the set of its files' contents: changing, adding or
+  removing a file makes a new report. After upgrading from single-file
+  reports, delete `data/kb` (or the SQLite file) and import again.
 - Reports are expected under `data/raw/reports/`; the TeaStore examples in
   `data/raw/reports/example_reports/` are configured by default.
 - Imports are ordered by timestamp; adding a report older than the latest

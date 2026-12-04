@@ -82,7 +82,7 @@ class AssessmentTriplesTests(unittest.TestCase):
         )
         self.assertEqual(
             self.graph.value(_metric("Logout"), RELEASE_COMPASS.excluded_reason),
-            Literal("No observations"),
+            Literal("Zero weight"),
         )
         self.assertIsNone(
             self.graph.value(_metric("Logout"), RELEASE_COMPASS.meets_target)

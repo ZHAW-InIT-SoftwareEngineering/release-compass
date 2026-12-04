@@ -15,7 +15,7 @@ from src.application.ports.outbound.report_questions import (
     SourceResult,
 )
 from src.application.use_cases.answer_report_questions import ReportQuestionService
-from src.domain.gates.performance.measurements import SUPPORTED
+from src.domain.gates.performance.measurements import KIND
 from src.domain.scoring import Measurement
 from src.harness.graph import build_graph
 from src.harness.tools.report_tools import LIST_LIMIT, build_report_tools
@@ -41,7 +41,7 @@ class ReportToolTests(unittest.TestCase):
         self.baseline_id = uuid4()
         self.tools = build_report_tools(
             ReportQuestionService(self.store, ["performance"]),
-            {"performance": SUPPORTED},
+            {"performance": KIND.supported},
         )
 
     def invoke_graph(self, name, arguments):
@@ -163,7 +163,7 @@ class ReportToolTests(unittest.TestCase):
         sources = [
             SourceResult(f"t{index}", 5000, False, False, None)
             for index in range(LIST_LIMIT + 1)
-        ] + [SourceResult("idle", None, None, True, "No observations")]
+        ] + [SourceResult("idle", None, None, True, "Zero weight")]
         self.store.gate_results.return_value = [
             GateResult(
                 "performance",

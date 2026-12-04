@@ -9,20 +9,30 @@ from src.adapters.outbound.html_report import HTMLReport
 from src.adapters.outbound.ontology.turtle_kb import TurtleKB
 from src.adapters.outbound.sqlite.sqlite_db import SQLiteDB
 from src.adapters.outbound.yaml_target_source import YamlTargetSource
-from src.application.performance_assessment import build_performance_assessment_service
+from src.application.gate_assessment import build_assessment_service
 from src.application.use_cases.answer_report_questions import ReportQuestionService
-from src.application.use_cases.import_reports import ReportInput, import_reports
+from src.application.use_cases.import_reports import (
+    GateInput,
+    ReportInput,
+    import_reports,
+)
 from src.configs.ingestion.html_mapping import load_html_mapping
+from src.domain.gates.functionality.functionality_gate import FunctionalityGate
 from src.domain.gates.performance.performance_gate import PerformanceGate
 from src.harness.tools.report_tools import build_tools
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORT_PATH = (
-    ROOT
-    / "data/raw/reports/example_reports/TeaStoreReports/Locust"
-    / "Locust_TeaStore_Report_Original.html"
-)
-TARGETS_PATH = ROOT / "configs/gates/performance/performance_gate.yaml"
+TEASTORE = ROOT / "data/raw/reports/example_reports/TeaStoreReports"
+LOCUST_PATH = TEASTORE / "Locust/Locust_TeaStore_Report_Original.html"
+CYPRESS_PATH = TEASTORE / "Cypress_Mocha/Cypress_TeaStore_Report_Original.html"
+REPORT_PATHS = {str(LOCUST_PATH), str(CYPRESS_PATH)}
+GATE_TYPES = ["performance", "functionality"]
+TARGETS = {
+    gate_type: YamlTargetSource(
+        ROOT / f"configs/gates/{gate_type}/{gate_type}_gate.yaml"
+    ).targets()
+    for gate_type in GATE_TYPES
+}
 
 KB_OUTCOME = """
 SELECT ?generated_at ?path ?outcome WHERE {
@@ -35,57 +45,103 @@ SELECT ?generated_at ?path ?outcome WHERE {
 
 
 class RealReportFlowTests(unittest.TestCase):
-    """The real Locust report, imported and assessed in each store."""
+    """The real TeaStore Original run (Locust + Cypress), in each store."""
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
         self.ingestion = HTMLReport(
-            {"locust": load_html_mapping(ROOT / "configs/ingestion/locust.yaml")}
+            {
+                source: load_html_mapping(ROOT / f"configs/ingestion/{source}.yaml")
+                for source in ("locust", "mochawesome")
+            }
         )
 
-    def import_and_assess(self, repository):
-        (imported,) = import_reports(
-            [ReportInput(REPORT_PATH, source="locust")], self.ingestion, repository
+    def import_and_assess(self, repository, report=None):
+        report = report or ReportInput(
+            {
+                "performance": GateInput(LOCUST_PATH, "locust"),
+                "functionality": GateInput(CYPRESS_PATH, "mochawesome"),
+            }
         )
-        gate = imported.gates[0]
-        assert isinstance(gate, PerformanceGate)
-        assert gate.response_time is not None
-        self.assertEqual(gate.response_time.observation_count, 194700)
-        self.assertEqual(len(gate.transactions), 1129)
-        service = build_performance_assessment_service(
-            repository, YamlTargetSource(TARGETS_PATH).targets()
-        )
+        (imported,) = import_reports([report], self.ingestion, repository)
+        service = build_assessment_service(repository, TARGETS)
         service.prepare()
-        return imported.report_id, service.version
+        return imported, service.version
+
+    def test_imports_one_gate_per_file(self):
+        imported, _ = self.import_and_assess(TurtleKB(self.directory))
+        tests, performance = imported.gates
+        assert isinstance(performance, PerformanceGate)
+        assert isinstance(tests, FunctionalityGate)
+        assert performance.response_time is not None
+        self.assertEqual(performance.response_time.observation_count, 194700)
+        self.assertEqual(len(performance.transactions), 1129)
+        self.assertEqual(len(tests.tests), 23)
+        self.assertTrue(all(test.passed for test in tests.tests.values()))
 
     def test_knowledge_base_flow(self):
-        report_id, version = self.import_and_assess(TurtleKB(self.directory))
+        imported, version = self.import_and_assess(TurtleKB(self.directory))
         reopened = TurtleKB(self.directory)
         reopened.open_assessment(version)
-        (stored,) = reopened.select(KB_OUTCOME, {"id": str(report_id)})
+        rows = reopened.select(KB_OUTCOME, {"id": str(imported.report_id)})
+        # The Locust run ended after the Cypress run, so it dates the report.
         self.assertEqual(
-            stored["generated_at"], datetime(2026, 11, 10, 10, 2, 29, tzinfo=UTC)
+            {row["generated_at"] for row in rows},
+            {datetime(2026, 11, 10, 10, 2, 29, tzinfo=UTC)},
         )
-        self.assertEqual(stored["path"], str(REPORT_PATH))
-        self.assertTrue(str(stored["outcome"]).endswith("#pass"))
+        self.assertEqual({row["path"] for row in rows}, REPORT_PATHS)
+        self.assertTrue(all(str(row["outcome"]).endswith("#pass") for row in rows))
 
     def test_sqlite_flow(self):
         path = self.directory / "reports.sqlite3"
         repository = SQLiteDB(path)
         self.addCleanup(repository.close)
-        report_id, version = self.import_and_assess(repository)
+        imported, version = self.import_and_assess(repository)
         connection = sqlite3.connect(path)
         self.addCleanup(connection.close)
-        row = connection.execute(
+        rows = connection.execute(
             """SELECT r.generated_at, p.path, a.outcome FROM reports r
                JOIN source_paths p USING (report_id)
                JOIN report_assessments a USING (report_id)
                WHERE r.report_id = ? AND a.version = ?""",
-            (str(report_id), version),
-        ).fetchone()
-        self.assertEqual(row, ("2026-11-10T10:02:29+00:00", str(REPORT_PATH), "pass"))
+            (str(imported.report_id), version),
+        ).fetchall()
+        self.assertEqual(
+            sorted(rows),
+            sorted(
+                ("2026-11-10T10:02:29+00:00", path, "pass") for path in REPORT_PATHS
+            ),
+        )
+
+    def test_failing_tests_fail_the_report_and_are_named(self):
+        wrong_total = (
+            TEASTORE / "Cypress_Mocha/Cypress_TeaStore_Report_WrongTotalCost.html"
+        )
+        report = ReportInput({"functionality": GateInput(wrong_total, "mochawesome")})
+        store = TurtleKB(self.directory)
+        imported, _ = self.import_and_assess(store, report)
+        tools = {
+            tool.name: tool
+            for tool in build_tools(ReportQuestionService(store, GATE_TYPES))
+        }
+        answer = json.loads(
+            tools["explain_outcome"].invoke({"report_id": str(imported.report_id)})
+        )
+        self.assertEqual(answer["outcome"], "fail")
+        self.assertEqual(answer["missing_required_gates"], ["performance"])
+        ((metric,),) = [gate["metrics"] for gate in answer["gates"]]
+        self.assertEqual(metric["metric"], "test_outcomes")
+        self.assertEqual(metric["score"], 20 / 23)
+        self.assertEqual(
+            {source["source"] for source in metric["missing_target"]},
+            {
+                "Shopping cart should add a product to the card",
+                "Shopping cart should add different products to the cart",
+                "Shopping cart should update the quantity",
+            },
+        )
 
     def test_both_stores_give_the_same_tool_answers(self):
         """The real report's tool answers are equal and short enough for the LLM."""
@@ -93,10 +149,11 @@ class RealReportFlowTests(unittest.TestCase):
         self.addCleanup(sqlite_store.close)
         answers = []
         for store in (TurtleKB(self.directory / "kb"), sqlite_store):
-            report_id, _ = self.import_and_assess(store)
+            imported, _ = self.import_and_assess(store)
+            report_id = imported.report_id
             tools = {
                 tool.name: tool
-                for tool in build_tools(ReportQuestionService(store, ["performance"]))
+                for tool in build_tools(ReportQuestionService(store, GATE_TYPES))
             }
             arguments = {"report_id": str(report_id)}
 
@@ -114,7 +171,16 @@ class RealReportFlowTests(unittest.TestCase):
                 | {
                     "compare_gate": answer(
                         "compare_gate", {"baseline_report_id": str(report_id)}
-                    )
+                    ),
+                    "compare_tests": answer(
+                        "compare_gate",
+                        {
+                            "baseline_report_id": str(report_id),
+                            "gate_type": "functionality",
+                            "metric": "test_outcomes",
+                            "statistic": "pass_rate_percent",
+                        },
+                    ),
                 }
             )
             self.assertLess(len(tools["explain_outcome"].invoke(arguments)), 10_000)
@@ -122,6 +188,7 @@ class RealReportFlowTests(unittest.TestCase):
         self.assertEqual(knowledge_base, sqlite)
         self.assertEqual(knowledge_base["explain_outcome"]["outcome"], "pass")
         self.assertEqual(knowledge_base["compare_gate"]["matched_sources"], 1129)
+        self.assertEqual(knowledge_base["compare_tests"]["matched_sources"], 23)
 
 
 if __name__ == "__main__":
