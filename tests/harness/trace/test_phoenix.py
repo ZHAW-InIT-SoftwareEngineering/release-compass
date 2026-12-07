@@ -13,12 +13,7 @@ class PhoenixServerTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        log_patch = patch(
-            "src.harness.trace.phoenix.PHOENIX_LOG_PATH",
-            Path(directory.name) / "phoenix.log",
-        )
-        log_patch.start()
-        self.addCleanup(log_patch.stop)
+        self.log_path = Path(directory.name) / "data/harness/phoenix.log"
 
     def test_remote_disabled_or_manual_endpoints_are_not_started(self):
         for config in (
@@ -29,7 +24,7 @@ class PhoenixServerTests(unittest.TestCase):
             with (
                 self.subTest(config=config),
                 patch("src.harness.trace.phoenix.subprocess.Popen") as start,
-                phoenix_server(config),
+                phoenix_server(config, self.log_path),
             ):
                 pass
             start.assert_not_called()
@@ -38,7 +33,7 @@ class PhoenixServerTests(unittest.TestCase):
         with (
             patch("src.harness.trace.phoenix._is_ready", return_value=True),
             patch("src.harness.trace.phoenix.subprocess.Popen") as start,
-            phoenix_server(TraceConfig()),
+            phoenix_server(TraceConfig(), self.log_path),
         ):
             pass
         start.assert_not_called()
@@ -53,10 +48,11 @@ class PhoenixServerTests(unittest.TestCase):
             patch("src.harness.trace.phoenix.sleep"),
             patch("src.harness.trace.phoenix.subprocess.Popen", return_value=process),
             patch("builtins.print"),
-            phoenix_server(TraceConfig()),
+            phoenix_server(TraceConfig(), self.log_path),
         ):
             pass
         process.terminate.assert_called_once()
+        self.assertTrue(self.log_path.is_file())
 
     def test_startup_timeout_stops_process(self):
         process = Mock()
@@ -67,7 +63,7 @@ class PhoenixServerTests(unittest.TestCase):
             patch("src.harness.trace.phoenix.subprocess.Popen", return_value=process),
             patch("builtins.print"),
             self.assertRaisesRegex(RuntimeError, "Phoenix startup timed out"),
-            phoenix_server(TraceConfig()),
+            phoenix_server(TraceConfig(), self.log_path),
         ):
             pass
         process.terminate.assert_called_once()
@@ -80,7 +76,7 @@ class PhoenixServerTests(unittest.TestCase):
             patch("src.harness.trace.phoenix.subprocess.Popen", return_value=process),
             patch("builtins.print"),
             self.assertRaisesRegex(RuntimeError, "Phoenix exited during startup"),
-            phoenix_server(TraceConfig()),
+            phoenix_server(TraceConfig(), self.log_path),
         ):
             pass
         process.terminate.assert_not_called()

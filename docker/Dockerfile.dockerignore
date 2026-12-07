@@ -3,6 +3,5 @@
 !pyproject.toml
 !uv.lock
 !.python-version
-!configs/
 !src/
 **/__pycache__

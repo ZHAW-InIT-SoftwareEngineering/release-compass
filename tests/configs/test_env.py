@@ -1,3 +1,4 @@
+import inspect
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,10 @@ class ReadEnvFileTests(unittest.TestCase):
         self.assertIsNone(read_env_file("GITHUB_DISPATCH_TOKEN", self.env_file))
         self.env_file.write_text("OTHER=x\n", encoding="utf-8")
         self.assertIsNone(read_env_file("GITHUB_DISPATCH_TOKEN", self.env_file))
+
+    def test_env_file_has_no_default(self):
+        parameter = inspect.signature(read_env_file).parameters["env_file"]
+        self.assertIs(parameter.default, inspect.Parameter.empty)
 
 
 if __name__ == "__main__":

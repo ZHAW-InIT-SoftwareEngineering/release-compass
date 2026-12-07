@@ -7,12 +7,12 @@ from src.adapters.outbound.html_report import HTMLReport
 from src.configs.ingestion.html_mapping import HtmlMappingConfig, load_html_mapping
 from src.domain.gates.functionality.functionality_gate import FunctionalityGate
 from src.domain.gates.performance.performance_gate import PerformanceGate
+from tests.example_sut import CONFIG_DIR
+from tests.example_sut import TEASTORE_REPORTS as TEASTORE
 
-ROOT = Path(__file__).resolve().parents[3]
-TEASTORE = ROOT / "data/raw/reports/example_reports/TeaStoreReports"
 LOCUST_REPORT = TEASTORE / "Locust/Locust_TeaStore_Report_Original.html"
-LOCUST_MAPPING = ROOT / "configs/ingestion/locust.yaml"
-MOCHAWESOME_MAPPING = ROOT / "configs/ingestion/mochawesome.yaml"
+LOCUST_MAPPING = CONFIG_DIR / "ingestion/locust.yaml"
+MOCHAWESOME_MAPPING = CONFIG_DIR / "ingestion/mochawesome.yaml"
 
 
 def cypress_report(scenario):

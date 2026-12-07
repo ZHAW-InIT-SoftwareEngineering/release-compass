@@ -20,16 +20,16 @@ from src.configs.ingestion.html_mapping import load_html_mapping
 from src.domain.gates.functionality.functionality_gate import FunctionalityGate
 from src.domain.gates.performance.performance_gate import PerformanceGate
 from src.harness.tools.report_tools import build_tools
+from tests.example_sut import CONFIG_DIR
+from tests.example_sut import TEASTORE_REPORTS as TEASTORE
 
-ROOT = Path(__file__).resolve().parents[2]
-TEASTORE = ROOT / "data/raw/reports/example_reports/TeaStoreReports"
 LOCUST_PATH = TEASTORE / "Locust/Locust_TeaStore_Report_Original.html"
 CYPRESS_PATH = TEASTORE / "Cypress_Mocha/Cypress_TeaStore_Report_Original.html"
 REPORT_PATHS = {str(LOCUST_PATH), str(CYPRESS_PATH)}
 GATE_TYPES = ["performance", "functionality"]
 TARGETS = {
     gate_type: YamlTargetSource(
-        ROOT / f"configs/gates/{gate_type}/{gate_type}_gate.yaml"
+        CONFIG_DIR / f"gates/{gate_type}/{gate_type}_gate.yaml"
     ).targets()
     for gate_type in GATE_TYPES
 }
@@ -53,7 +53,7 @@ class RealReportFlowTests(unittest.TestCase):
         self.directory = Path(directory.name)
         self.ingestion = HTMLReport(
             {
-                source: load_html_mapping(ROOT / f"configs/ingestion/{source}.yaml")
+                source: load_html_mapping(CONFIG_DIR / f"ingestion/{source}.yaml")
                 for source in ("locust", "mochawesome")
             }
         )

@@ -4,7 +4,7 @@ Date: 2026-10-19
 
 ## Status
 
-Accepted
+Accepted; amended by 0019
 
 ## Context
 
@@ -31,9 +31,9 @@ when tracing and `auto_start` are enabled, using the active interpreter
 configured timeout, logs to `data/harness/phoenix.log`, reuses a ready server
 without stopping it; stop only servers started here, after spans flush.
 Remote and custom endpoints are managed externally. Startup failure stops the
-CLI and reports the log path.
+CLI, naming the log path.
 
-Settings: `configs/trace/trace.yaml` (`enabled`, `auto_start`, startup
+Settings: `system.trace` file (`enabled`, `auto_start`, startup
 and export timeouts, endpoint, project and service names). Capture inputs/outputs by default; OpenInference masking can limit payloads.
 
 This follows the `imp` project's ADR 0031.
@@ -41,8 +41,7 @@ This follows the `imp` project's ADR 0031.
 ## Alternatives
 
 - **Python `logging` only.** Rejected: nested model/tool spans,
-  timings, and session grouping would require manual instrumentation and a
-  viewer.
+  timings and sessions need manual instrumentation and a viewer.
 - **OpenInference with a console exporter.** Useful for debugging; rejected as
   default because flat records are harder to inspect than Phoenix's nested
   traces and sessions.

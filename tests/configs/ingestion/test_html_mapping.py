@@ -1,6 +1,5 @@
 import dataclasses
 import unittest
-from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -40,8 +39,9 @@ from src.domain.gates.performance.performance_gate import (
 )
 from src.domain.gates.registry import GATE_KINDS
 from src.domain.report import Report
+from tests.example_sut import CONFIG_DIR
 
-CONFIGS = Path(__file__).resolve().parents[3] / "configs/ingestion"
+CONFIGS = CONFIG_DIR / "ingestion"
 LOCUST_MAPPING = CONFIGS / "locust.yaml"
 MOCHAWESOME_MAPPING = CONFIGS / "mochawesome.yaml"
 

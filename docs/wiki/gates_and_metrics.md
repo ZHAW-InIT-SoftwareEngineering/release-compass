@@ -58,8 +58,8 @@ used only to explain changes, never to decide an outcome.
 
 ## Configuring targets
 
-Each gate has `configs/gates/<gate>/<gate>_gate.yaml`, registered under
-`gates` in `configs/application/local.yaml`:
+Each gate has `<config-dir>/gates/<gate>/<gate>_gate.yaml`, registered under
+`gates` in `<config-dir>/application/local.yaml`:
 
 ```yaml
 metrics:
@@ -115,7 +115,7 @@ currently mapped only as supporting evidence.
    `src/domain/gates/performance/performance_gate.py`.
 2. Mapping model: add `p95: Value | None` to `MetricSummaryMapping` in
    `src/configs/ingestion/html_mapping.py`.
-3. Mapping YAML: in `configs/ingestion/locust.yaml`, map `p95` for the run
+3. Mapping YAML: in `<config-dir>/ingestion/locust.yaml`, map `p95` for the run
    and for each transaction (move it out of `supporting_evidence`). Every
    other mapping of the gate must state it too, `null` if absent.
 4. Measurements: add `"p95"` to `response_time` in `supported` in
@@ -123,7 +123,7 @@ currently mapped only as supporting evidence.
    aggregation by field name, so it needs no change.
 5. Tests: `tests/domain/gates/performance/test_measurements.py`,
    `tests/adapters/outbound/test_html_report.py`.
-6. Delete `data/kb` (or the SQLite file) and import again: reports stored
+6. Delete `<config-dir>/data/kb` (or the SQLite file) and import again: reports stored
    earlier lack the new measurements.
 
 ### Add a new metric to an existing gate
@@ -145,7 +145,7 @@ future two-sided range).
    add it with its aggregations to `supported`. The functionality gate's
    `functionality_measure` ignores the metric name today, so a second
    functionality metric needs a `match metric` there.
-5. **Targets**: add an entry to `configs/gates/<gate>/<gate>_gate.yaml`; it
+5. **Targets**: add an entry to `<config-dir>/gates/<gate>/<gate>_gate.yaml`; it
    is required, startup fails without it.
 6. **Tests**: `tests/domain/gates/<gate>/test_measurements.py`,
    `tests/configs/ingestion/test_html_mapping.py`,

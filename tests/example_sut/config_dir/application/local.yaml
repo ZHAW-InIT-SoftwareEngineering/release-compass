@@ -1,0 +1,34 @@
+# Test fixture: a minimal config dir as a system under test provides it
+# (ADR 0019). Relative paths resolve against tests/example_sut/config_dir/.
+# The real TeaStore config lives in TeaStore_internal/.release-compass/.
+
+system:
+  store: knowledge_base
+  kb_dir: data/kb
+  db_path: data/database/release_compass.sqlite3
+  llm: llm/openrouter.yaml
+  trace: trace/trace.yaml
+  cicd: cicd/github_dispatch.yaml
+
+ingestion:
+  mappings:
+    locust: ingestion/locust.yaml
+    mochawesome: ingestion/mochawesome.yaml
+
+gates:
+  performance: gates/performance/performance_gate.yaml
+  functionality: gates/functionality/functionality_gate.yaml
+
+data:
+  reports:
+    - gates:  # Original
+        performance:
+          path: ../../../data/raw/reports/example_reports/TeaStoreReports/Locust/Locust_TeaStore_Report_Original.html
+          source: locust
+        functionality:
+          path: ../../../data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Original.html
+          source: mochawesome
+    - gates:  # Navigation_Error: functionality only, so it cannot pass
+        functionality:
+          path: ../../../data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Navigation_Error.html
+          source: mochawesome

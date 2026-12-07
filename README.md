@@ -12,11 +12,17 @@ Phoenix.
 
 ## Quick start
 
+Release Compass runs from this repository and reads everything specific to
+the system under test (SUT) from a **config dir** that the SUT provides, e.g.
+`TeaStore_internal/.release-compass/` (ADR 0019,
+[System under test](docs/wiki/system_under_test.md)).
+
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh  # 1. install uv (once)
 uv sync                                          # 2. install Python 3.14 and the locked dependencies
-cp .env.example .env                             # 3. then set OPENROUTER_API_KEY and GITHUB_DISPATCH_TOKEN
-uv run python -m src.main                        # 4. import reports and start the chat
+CONFIG_DIR=../TeaStore_internal/.release-compass # 3. the SUT's config dir (TeaStore branch config-external)
+cp $CONFIG_DIR/.env.example $CONFIG_DIR/.env     # 4. then set OPENROUTER_API_KEY and GITHUB_DISPATCH_TOKEN
+uv run python -m src.main --config-dir $CONFIG_DIR # 5. import reports and start the chat
 ```
 
 See [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
@@ -30,6 +36,7 @@ the [ADRs](docs/adrs/).
 | Page | Covers |
 | --- | --- |
 | [Configuration](docs/wiki/configuration.md) | Config files, how they relate, what a change does |
+| [System under test](docs/wiki/system_under_test.md) | What an assessed application must provide in its config dir |
 | [Report sources](docs/wiki/report_sources.md) | Supported report types, ingestion, adding a source |
 | [Gates and metrics](docs/wiki/gates_and_metrics.md) | Supported gates and metrics, scoring, adding a metric |
 | [Adding a gate type](docs/wiki/add_gate.md) | Step-by-step guide for a new quality gate |
@@ -39,8 +46,8 @@ the [ADRs](docs/adrs/).
 ```mermaid
 flowchart TB
     user(["User<br/>(terminal chat)"])
-    main["<b>CLI entrypoint</b> · src/main.py<br/>terminal chat loop and approval prompts"]
-    session["<b>Chat session</b> · src/chat_session.py<br/>loads configs/*.yaml, opens the configured store, wires all parts"]
+    main["<b>CLI entrypoint</b> · src/main.py<br/>--config-dir, terminal chat loop and approval prompts"]
+    session["<b>Chat session</b> · src/chat_session.py<br/>opens the configured store, wires all parts"]
 
     subgraph harness["<b>Agent harness</b> · src/harness (LangGraph)"]
         llm["<b>LLM node</b><br/>answers using the current report"]
@@ -73,10 +80,10 @@ flowchart TB
         end
     end
 
-    rawdata[("<b>HTML reports</b><br/>data/raw/reports")]
-    gatecfg[("<b>Gate config</b><br/>configs/gates")]
-    kbfiles[("<b>Knowledge base</b> · data/kb<br/>facts.ttl · assessment-{version}.ttl")]
-    db[("<b>SQLite</b><br/>data/database")]
+    rawdata[("<b>HTML reports</b><br/>config dir: reports/")]
+    gatecfg[("<b>Gate config</b><br/>config dir: gates/")]
+    kbfiles[("<b>Knowledge base</b> · config dir: data/kb<br/>facts.ttl · assessment-{version}.ttl")]
+    db[("<b>SQLite</b><br/>config dir: data/database")]
 
     user <-- "chat · yes/no approval" --> main
     main -- "builds" --> session
@@ -126,7 +133,8 @@ model cannot set it. The agent only confirms that GitHub accepted the request
 
 ### Target repository
 
-The target is set in `configs/cicd/github_dispatch.yaml`:
+The target is set in the CI/CD config named by `system.cicd`, e.g.
+`cicd/github_dispatch.yaml` in the config dir:
 
 ```yaml
 owner: "ZHAW-InIT-SoftwareEngineering"
@@ -151,7 +159,7 @@ The payload is available there as `github.event.client_payload.report_id` and
 ### GitHub dispatch token
 
 The dispatch is authorized with a fine-grained personal access token, read
-from `.env` under the name set by `token_env`. Without it, only `cicd_tool`
+from the config dir's `.env` under the name set by `token_env`. Without it, only `cicd_tool`
 fails; report questions still work. To create the token
 ([GitHub docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)):
 
@@ -171,17 +179,19 @@ fails; report questions still work. To create the token
 ## Docker
 
 The `docker/` folder runs the agent together with a Phoenix trace server. All
-commands are run from the repository root.
+commands are run from the repository root; `RC_CONFIG_DIR` names the SUT's
+config dir.
 
 | File | Purpose |
 | --- | --- |
-| `docker/Dockerfile` | Agent image: installs locked dependencies with `uv`, copies `configs/` and `src/` |
+| `docker/Dockerfile` | Agent image: installs locked dependencies with `uv`, copies `src/`; runs with `--config-dir /config` |
 | `docker/Dockerfile.dockerignore` | Restricts the build context to what the Dockerfile copies |
 | `docker/compose.yaml` | Services `agent` (interactive chat) and `phoenix` (traces on port 6006) |
-| `docker/trace.yaml` | Replaces `configs/trace/trace.yaml` in the container so traces go to the `phoenix` service instead of a self-started server |
+| `docker/trace.yaml` | Replaces `/config/trace/trace.yaml` in the container so traces go to the `phoenix` service instead of a self-started server; assumes `system.trace: trace/trace.yaml` |
 
 ```bash
-cp .env.example .env                                 # then set your API key and GitHub token
+export RC_CONFIG_DIR=$PWD/../TeaStore_internal/.release-compass
+cp $RC_CONFIG_DIR/.env.example $RC_CONFIG_DIR/.env   # then set your API key and GitHub token
 docker compose -f docker/compose.yaml build
 docker compose -f docker/compose.yaml run --rm agent # interactive chat
 docker compose -f docker/compose.yaml down           # stop Phoenix afterwards
@@ -192,28 +202,28 @@ For the `.env` file, see [Environment](#environment).
 Traces are available at [localhost:6006](http://localhost:6006) while Phoenix
 is running.
 
-`.env` and `data/` are mounted at runtime and never baked into the image:
-
-- `.env` is mounted read-only to `/app/.env`; it must exist before `run`
-  (see [Environment](#environment)).
-- `data/` is mounted read-write to `/app/data`, so report inputs are read from
-  the host and the knowledge base (or SQLite database) persists across runs.
-
-`configs/` is copied into the image, so rebuild after changing
-`configs/application/local.yaml` or any other config file.
+The config dir is mounted read-write at `/config` and never baked into the
+image: config, reports and `.env` are read from the host, and the knowledge
+base (or SQLite database) in its `data/` persists across runs. A config change
+needs no rebuild.
 
 ## Data and configuration
 
 ### Configuration files
 
+All files live in the SUT's config dir; paths are relative to it.
+`tests/example_sut/config_dir/` is a minimal example used by the tests.
+
 | File | Configures |
 | --- | --- |
-| `configs/application/local.yaml` | Report inputs, storage backend, fallback timestamps (see [below](#application-config)) |
-| `configs/gates/<gate>/<gate>_gate.yaml` | Metric acceptance thresholds per gate type (performance, functionality) |
-| `configs/ingestion/*.yaml` | How values are extracted from each tool's HTML report |
-| `configs/llm/openrouter.yaml`, `configs/llm/sglang.yaml` | LLM endpoint settings, selected by `system.llm`; the named API key is read from `.env` (see [Environment](#environment), [Self-hosted LLM](#self-hosted-llm)) |
-| `configs/cicd/github_dispatch.yaml` | GitHub repository and `repository_dispatch` event type triggered by `cicd_tool`; its named token is read from `.env` |
-| `configs/trace/trace.yaml` | Tracing (see [Trace](#trace)) |
+| `application/local.yaml` | Entry point: storage backend, LLM/trace/CI/CD files, report inputs, fallback timestamps (see [below](#application-config)) |
+| `gates/<gate>/<gate>_gate.yaml` | Metric acceptance thresholds per gate type (performance, functionality) |
+| `ingestion/*.yaml` | How values are extracted from each tool's HTML report |
+| `llm/openrouter.yaml`, `llm/sglang.yaml` | LLM endpoint settings, selected by `system.llm`; the named API key is read from `.env` (see [Environment](#environment), [Self-hosted LLM](#self-hosted-llm)) |
+| `cicd/github_dispatch.yaml` | GitHub repository and `repository_dispatch` event type triggered by `cicd_tool`, selected by `system.cicd`; its named token is read from `.env` |
+| `trace/trace.yaml` | Tracing, selected by `system.trace` (see [Trace](#trace)) |
+| `.env` | Secrets; not committed (see [Environment](#environment)) |
+| `data/` | Written by Release Compass: knowledge base, SQLite store, Phoenix log; not committed |
 
 ### Adding a report
 
@@ -222,48 +232,49 @@ HTML file (ADR 0018): a Locust report for `performance`, a Mochawesome
 report (e.g. from Cypress) for `functionality`.
 
 1. Export each tool's report as HTML.
-2. Place the files under `data/raw/reports/` (e.g. `data/raw/reports/<project>/<name>.html`).
-3. Add one entry to `data.reports` in `configs/application/local.yaml` that
+2. Place the files in the config dir (e.g. `reports/<tool>/<name>.html`).
+3. Add one entry to `data.reports` in `application/local.yaml` that
    lists, per gate type, the file's `path` and `source`; keep entries in
    chronological order.
-4. Run the agent; startup imports reports not yet stored. In Docker, rebuild
-   the image first, since `configs/` is baked in.
+4. Run the agent; startup imports reports not yet stored.
 
 A report from another tool needs its own mapping file under
-`configs/ingestion/` registered in `ingestion.mappings`
+`ingestion/` registered in `ingestion.mappings`
 ([Report sources](docs/wiki/report_sources.md)). A new gate type is
 described step by step in [Adding a gate type](docs/wiki/add_gate.md).
 
 ### Application config
 
-`configs/application/local.yaml` tells the import which reports to load and
-where to store them. Paths are relative to the repository root (`/app` in
-Docker), so reports must live under `data/` to be visible in the container.
+`application/local.yaml` tells the import which reports to load and where to
+store them. Relative paths resolve against the config dir (`/config` in
+Docker); absolute paths are kept.
 
 ```yaml
 system:
   store: knowledge_base   # or sqlite
   kb_dir: data/kb         # required when store is knowledge_base
   db_path: data/database/release_compass.sqlite3  # required when store is sqlite
-  llm: configs/llm/openrouter.yaml  # or configs/llm/sglang.yaml
+  llm: llm/openrouter.yaml  # or llm/sglang.yaml
+  trace: trace/trace.yaml
+  cicd: cicd/github_dispatch.yaml
 
 ingestion:
   mappings:                                       # source name -> HTML mapping
-    locust: configs/ingestion/locust.yaml
-    mochawesome: configs/ingestion/mochawesome.yaml
+    locust: ingestion/locust.yaml
+    mochawesome: ingestion/mochawesome.yaml
 
 gates:                                            # required gate type -> targets
-  performance: configs/gates/performance/performance_gate.yaml
-  functionality: configs/gates/functionality/functionality_gate.yaml
+  performance: gates/performance/performance_gate.yaml
+  functionality: gates/functionality/functionality_gate.yaml
 
 data:
   reports:
     - gates:                                      # gate type -> its source file
         performance:
-          path: data/raw/reports/<...>/Locust_TeaStore_Report_Original.html
+          path: reports/locust/Locust_TeaStore_Report_Original.html
           source: locust
         functionality:
-          path: data/raw/reports/<...>/Cypress_TeaStore_Report_Original.html
+          path: reports/mochawesome/Cypress_TeaStore_Report_Original.html
           source: mochawesome
       # Optional fallback, only used if no file has a timestamp itself;
       # both fields must be given together.
@@ -273,11 +284,12 @@ data:
 
 - `system.store` selects the repository adapter; only the matching path
   (`kb_dir` or `db_path`) is required. Both are generated and git-ignored.
-- `system.llm` selects the LLM endpoint config; it defaults to OpenRouter (see
-  [Self-hosted LLM](#self-hosted-llm)).
+- `system.llm` selects the LLM endpoint config (see
+  [Self-hosted LLM](#self-hosted-llm)); `system.trace` and `system.cicd` the
+  trace and CI/CD configs. All three are required.
 - `ingestion.mappings` maps each source name to a mapping file that describes
   how values are extracted from that tool's HTML report into exactly one gate
-  (e.g. `configs/ingestion/locust.yaml` for Locust).
+  (e.g. `ingestion/locust.yaml` for Locust).
 - `gates` lists the required gate types and their targets. A report passes
   only if every one of them is present and passes (ADR 0005); a report
   without a configured gate stays `unknown` unless another gate fails.
@@ -288,8 +300,8 @@ data:
 - A report's identity is the set of its files' contents: changing, adding or
   removing a file makes a new report. After upgrading from single-file
   reports, delete `data/kb` (or the SQLite file) and import again.
-- Reports are expected under `data/raw/reports/`; the TeaStore examples in
-  `data/raw/reports/example_reports/` are configured by default.
+- The TeaStore examples in `data/raw/reports/example_reports/` are test
+  fixtures; TeaStore's own copies live in its config dir.
 - Imports are ordered by timestamp; adding a report older than the latest
   stored one is rejected.
 
@@ -300,20 +312,20 @@ the agent can instead use a model served by SGLang in Docker
 ([ADR 0016](docs/adrs/0016_self_host_the_llm_with_sglang.md)). This needs the
 NVIDIA driver and the NVIDIA Container Toolkit (Linux or Windows with WSL2).
 
-1. Generate `SGLANG_API_KEY` and add it to `.env`. It is not issued by any
+1. Generate `SGLANG_API_KEY` and add it to the config dir's `.env`. It is not issued by any
    provider: it is a secret you create yourself, and it only has to match on
    both sides. The `sglang` service starts the server with it (`--api-key`),
    and the agent sends the same value from `.env`, so one entry covers both.
    Any random string works, e.g.:
 
    ```bash
-   echo "SGLANG_API_KEY=\"$(openssl rand -hex 32)\"" >> .env
+   echo "SGLANG_API_KEY=\"$(openssl rand -hex 32)\"" >> $RC_CONFIG_DIR/.env
    ```
 
    The server rejects requests without the matching key. Set `HF_TOKEN`
    as well for gated models.
-2. Set `system.llm: configs/llm/sglang.yaml` in
-   `configs/application/local.yaml`.
+2. Set `system.llm: llm/sglang.yaml` in the config dir's
+   `application/local.yaml`.
 3. Build, start the server and run the agent:
 
 ```bash
@@ -324,7 +336,7 @@ docker compose -f docker/compose.yaml --profile sglang run --rm agent
 
 The first start downloads the model. The `sglang` service in
 `docker/compose.yaml` sets the model (`--model-path`, which must match
-`model_name` in `configs/llm/sglang.yaml`) and its
+`model_name` in the config dir's `llm/sglang.yaml`) and its
 [tool-call parser](https://docs.sglang.io/advanced_features/tool_parser.html),
 which turns the model's tool-call text into OpenAI `tool_calls`; change both
 together. The default, Qwen2.5-7B-Instruct-AWQ with a 16k context, fits a
@@ -334,29 +346,31 @@ together. The default, Qwen2.5-7B-Instruct-AWQ with a 16k context, fits a
 ## Trace
 
 Agent runs are traced to a local Phoenix server, which starts automatically
-with the agent (log: `data/harness/phoenix.log`).
+with the agent (log: `data/harness/phoenix.log` in the config dir).
 
 To view traces, open [localhost:6006](http://localhost:6006) and select the
 **release-compass** project.
 
-Tracing is configured in `configs/trace/trace.yaml`:
+Tracing is configured in the file named by `system.trace`, e.g.
+`trace/trace.yaml`:
 
 - `enabled: false` turns tracing off.
 - `auto_start: false` skips launching Phoenix, so you run it yourself.
 
 ## Environment
 
-API keys are read only from the `.env` file in the project root (values set in the shell are ignored). The keys needed depend on the `api_key_env` field of the LLM config and the `token_env` field of the CI/CD config:
+API keys are read only from the `.env` file in the config dir (values set in the shell are ignored). The keys needed depend on the `api_key_env` field of the LLM config and the `token_env` field of the CI/CD config:
 
 | Key | Used by | Description |
 | --- | --- | --- |
-| `OPENROUTER_API_KEY` | `configs/llm/openrouter.yaml` | API key for OpenRouter |
-| `GITHUB_DISPATCH_TOKEN` | `configs/cicd/github_dispatch.yaml` | Fine-grained GitHub PAT for the target repository with *Contents: Read and write*; without it, only `cicd_tool` fails (see [GitHub dispatch token](#github-dispatch-token)) |
+| `OPENROUTER_API_KEY` | `llm/openrouter.yaml` | API key for OpenRouter |
+| `GITHUB_DISPATCH_TOKEN` | `cicd/github_dispatch.yaml` | Fine-grained GitHub PAT for the target repository with *Contents: Read and write*; without it, only `cicd_tool` fails (see [GitHub dispatch token](#github-dispatch-token)) |
 
-Create `.env` from the template [`.env.example`](.env.example):
+Create `.env` from the SUT's `.env.example` (template for a new SUT:
+[`tests/example_sut/config_dir/.env.example`](tests/example_sut/config_dir/.env.example)):
 
 ```bash
-cp .env.example .env
+cp $CONFIG_DIR/.env.example $CONFIG_DIR/.env
 ```
 
 ```dotenv

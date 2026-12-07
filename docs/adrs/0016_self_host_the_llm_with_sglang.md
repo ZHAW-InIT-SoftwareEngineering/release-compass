@@ -4,7 +4,7 @@ Date: 2026-11-23
 
 ## Status
 
-Accepted; refines 0001
+Accepted; refines 0001; amended by 0019
 
 ## Context
 
@@ -20,9 +20,9 @@ with the same system prompt and tool schemas, and it needs structured
 - Self-hosted models are served by [SGLang](https://docs.sglang.io/) in
   Docker. Its server "fully implements the OpenAI API"
   ([docs](https://docs.sglang.io/basic_usage/openai_api_completions.html)).
-- OpenRouter stays the default. `configs/llm/openrouter.yaml` and
-  `configs/llm/sglang.yaml` both exist, and `configs/application/local.yaml`
-  selects one. The client code is the same for both (ADR 0001).
+- OpenRouter stays the default. The config dir holds `llm/openrouter.yaml`
+  and `llm/sglang.yaml`, and `system.llm` in `application/local.yaml`
+  selects one (ADR 0019). The client code is the same for both (ADR 0001).
 - The server is started with the `--tool-call-parser` of the model family,
   e.g. `qwen` for Qwen2.5
   ([docs](https://docs.sglang.io/advanced_features/tool_parser.html)), set

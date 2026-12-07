@@ -10,8 +10,9 @@ from src.adapters.outbound.ontology.turtle_kb import (
 )
 from src.chat_session import build_chat_session
 from src.configs.application.local import LocalConfig
+from tests.example_sut import CONFIG_DIR
+from tests.example_sut import TEASTORE_REPORTS as TEASTORE
 
-TEASTORE = Path("data/raw/reports/example_reports/TeaStoreReports")
 # The original TeaStore run: a Locust file and a Cypress (Mochawesome) file.
 EXAMPLE_REPORT = {
     "gates": {
@@ -26,8 +27,8 @@ EXAMPLE_REPORT = {
     }
 }
 
-OPENROUTER_CONFIG = Path("configs/llm/openrouter.yaml")
-SGLANG_CONFIG = Path("configs/llm/sglang.yaml")
+OPENROUTER_CONFIG = "llm/openrouter.yaml"
+SGLANG_CONFIG = "llm/sglang.yaml"
 
 
 class BuildChatSessionTests(unittest.TestCase):
@@ -35,6 +36,7 @@ class BuildChatSessionTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.kb_dir = Path(directory.name) / "kb"
+        self.env_file = Path(directory.name) / ".env"
 
     def build(self, reports, store="knowledge_base", llm=OPENROUTER_CONFIG):
         config = LocalConfig.model_validate(
@@ -44,33 +46,33 @@ class BuildChatSessionTests(unittest.TestCase):
                     "kb_dir": self.kb_dir,
                     "db_path": self.kb_dir.parent / "reports.sqlite3",
                     "llm": llm,
+                    "trace": "trace/trace.yaml",
+                    "cicd": "cicd/github_dispatch.yaml",
                 },
                 "ingestion": {
                     "mappings": {
-                        "locust": Path("configs/ingestion/locust.yaml"),
-                        "mochawesome": Path("configs/ingestion/mochawesome.yaml"),
+                        "locust": "ingestion/locust.yaml",
+                        "mochawesome": "ingestion/mochawesome.yaml",
                     }
                 },
                 "gates": {
-                    "performance": Path(
-                        "configs/gates/performance/performance_gate.yaml"
-                    ),
-                    "functionality": Path(
-                        "configs/gates/functionality/functionality_gate.yaml"
-                    ),
+                    "performance": "gates/performance/performance_gate.yaml",
+                    "functionality": "gates/functionality/functionality_gate.yaml",
                 },
                 "data": {"reports": reports},
-            }
+            },
+            context={"base_dir": CONFIG_DIR},
         )
         self.llm = Mock()
         with (
-            patch("src.chat_session.load_local_config", return_value=config),
             patch("src.chat_session.init_llm", return_value=self.llm) as init_llm,
             patch("src.chat_session.GitHubDispatch") as dispatch,
+            patch("src.chat_session.read_env_file") as read_env_file,
         ):
             self.dispatch = dispatch.return_value
-            session = build_chat_session()
-            ((self.llm_config,), _) = init_llm.call_args
+            session = build_chat_session(config, self.env_file)
+            ((self.llm_config, self.llm_env_file), _) = init_llm.call_args
+            ((_, self.token_env_file), _) = read_env_file.call_args
             return session
 
     def bound_tool(self, name):
@@ -141,6 +143,11 @@ class BuildChatSessionTests(unittest.TestCase):
 
         self.build([EXAMPLE_REPORT])
         self.assertEqual(self.llm_config.api_key_env, "OPENROUTER_API_KEY")
+
+    def test_reads_secrets_from_the_given_env_file(self):
+        self.build([EXAMPLE_REPORT])
+        self.assertEqual(self.llm_env_file, self.env_file)
+        self.assertEqual(self.token_env_file, self.env_file)
 
     def test_requires_a_stored_report(self):
         with self.assertRaisesRegex(ValueError, "At least one stored report"):

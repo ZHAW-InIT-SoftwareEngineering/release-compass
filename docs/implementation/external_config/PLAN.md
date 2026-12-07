@@ -38,7 +38,8 @@ uv run python -m src.main --config-dir ../TeaStore_internal/.release-compass
    ├── reports/locust/ (10)  reports/mochawesome/ (14)   committed, ~30 MB
    ├── .env.example             OPENROUTER_API_KEY, SGLANG_API_KEY, HF_TOKEN, GITHUB_DISPATCH_TOKEN
    ├── .gitignore               .env, data/   (TeaStore's root .gitignore ignores neither)
-   └── README.md                short: what this is, how Release Compass reads it
+   └── README.md                short: what this is, how Release Compass reads it,
+                                link to docs/wiki/system_under_test.md (B9)
    ```
 3. Add `system.trace: trace/trace.yaml` and `system.cicd: cicd/github_dispatch.yaml`
    to `local.yaml` (see B3), so `local.yaml` is the only fixed entry point.
@@ -99,7 +100,7 @@ which matches `.github/workflows/dummy.yaml`.
 
 ### B7. Remove `configs/` from the code repo; tests use fixtures
 - Delete `configs/`.
-- Add `tests/fixtures/config/`, a minimal valid config dir: `local.yaml` with
+- Add `tests/example_sut/config_dir/`, a minimal valid config dir: `local.yaml` with
   1–2 reports, the gate YAMLs, the locust and mochawesome mappings,
   `llm/openrouter.yaml`, `cicd`, `trace`. Its report paths point at the
   existing `data/raw/reports/example_reports/...` via relative paths.
@@ -136,6 +137,32 @@ which matches `.github/workflows/dummy.yaml`.
   next interface.
 - Update `docs/wiki/configuration.md` (fixed paths at line 21, rebuild note at
   line 101) and the `README.md` run instructions.
+- New `docs/wiki/system_under_test.md`: what the system under test (the application
+  being assessed, e.g. TeaStore_internal) must provide. Each item links to the
+  schema in `src/configs/` that validates it.
+  - **Config folder** with the fixed entry point `application/local.yaml`. All
+    relative paths in it resolve against that folder.
+  - **Test reports**: HTML files whose `source` has an ingestion mapping, listed
+    in `data.reports` and grouped per gate (ADR 0018). The timestamp must be
+    complete, either in the report or via `generated_at_*` (ADR 0009).
+  - **Ingestion mappings**: one per report source, e.g. `locust`,
+    `mochawesome` (ADR 0011).
+  - **Gate targets**: one YAML per gate type used in `data.reports` (ADR 0005,
+    0012, 0017).
+  - **LLM config**: model, base URL and the name of the API key variable
+    (ADR 0001, 0016).
+  - **CI/CD target**: `cicd/github_dispatch.yaml`, plus a workflow in the
+    system-under-test repo triggered by `repository_dispatch` with the configured
+    `event_type` (TeaStore: `.github/workflows/dummy.yaml`).
+  - **Trace config** (ADR 0010).
+  - **`.env`** (not committed) with every key named by `api_key_env` and
+    `token_env`. Ship a `.env.example`. The dispatch token needs permission
+    to trigger `repository_dispatch` on the system-under-test repo.
+  - **`.gitignore`** for `.env` and `data/`. Release Compass writes its KB,
+    SQLite db and Phoenix log to `data/`.
+  - **Compatibility**: the folder follows the schema of the Release Compass
+    version it is run with.
+- Part A's `.release-compass/README.md` links to this page.
 - **ADR 0019 "Assessed application owns its configuration"** (≤3000 chars). I
   will show the draft text for approval before writing it (AGENTS.md).
   - Decision: `--config-dir`, all paths and `.env` relative to it, runtime state

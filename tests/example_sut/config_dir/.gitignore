@@ -1,0 +1,3 @@
+# Written when a test loads this config dir; never committed.
+.env
+data/

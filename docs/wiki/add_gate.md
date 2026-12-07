@@ -24,7 +24,7 @@ See also the [glossary](README.md#glossary).
   metric's score is the weighted share of passing measurements. A weight of
   `0` excludes a measurement; a value or weight of `None` makes the metric
   `unknown`.
-- Required gates are the keys of `gates` in `configs/application/local.yaml`.
+- Required gates are the keys of `gates` in `<config-dir>/application/local.yaml`.
   A report passes only if every required gate is present and passes
   (ADR 0005).
 
@@ -86,7 +86,7 @@ This registers the gate in both stores, in `gate_class` (ingestion), in
 
 ### 5. Targets
 
-`configs/gates/<gate>/<gate>_gate.yaml` needs one entry per metric in
+`<config-dir>/gates/<gate>/<gate>_gate.yaml` needs one entry per metric in
 `supported`; `check_targets` rejects anything missing or extra.
 
 ```yaml
@@ -108,7 +108,7 @@ metrics:
 
 ### 7. Mapping YAML for the source
 
-`configs/ingestion/<source>.yaml` has `extractor`, `report` (the timestamp)
+`<config-dir>/ingestion/<source>.yaml` has `extractor`, `report` (the timestamp)
 and `gates: {<gate>: …}`, with exactly one gate. For the path syntax, see
 `src/adapters/outbound/json_path.py`:
 
@@ -123,19 +123,19 @@ A missing key is an error. Map whole objects into `supporting_evidence`
 `for_each` are rejected. A new transform needs entries in `TRANSFORM_ARITY`,
 the `Transform` literal and `_TRANSFORMS` (`html_report.py`).
 
-Example: [`configs/ingestion/mochawesome.yaml`](../../configs/ingestion/mochawesome.yaml).
+Example: [`<config-dir>/ingestion/mochawesome.yaml`](../../tests/example_sut/config_dir/ingestion/mochawesome.yaml).
 
 ### 8. Application config
 
-In `configs/application/local.yaml`:
+In `<config-dir>/application/local.yaml`:
 
-- `ingestion.mappings`: `<source>: configs/ingestion/<source>.yaml`;
-- `gates`: `<gate>: configs/gates/<gate>/<gate>_gate.yaml`;
+- `ingestion.mappings`: `<source>: <config-dir>/ingestion/<source>.yaml`;
+- `gates`: `<gate>: <config-dir>/gates/<gate>/<gate>_gate.yaml`;
 - `data.reports`: add `<gate>: {path, source}` under each report's `gates`.
 
 Adding a file to an existing report changes the report's fingerprint, so it
 imports as a new report. Its old timestamp then makes the import fail as
-backdated. Delete `data/kb` (or the SQLite file) and import again.
+backdated. Delete `<config-dir>/data/kb` (or the SQLite file) and import again.
 
 ### 9. Stores, ontology, harness
 

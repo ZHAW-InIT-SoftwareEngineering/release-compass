@@ -12,8 +12,8 @@ mapping YAML that turns one HTML file into exactly one gate (ADR 0011). A
 | `locust` | Locust load-test HTML report | `performance` | script assignment `window.templateArgs` | `end_time` | transaction `name` |
 | `mochawesome` | Mochawesome HTML report, e.g. from Cypress | `functionality` | attribute `data-raw` | `stats.end` | test `fullTitle` |
 
-Mappings: [`configs/ingestion/locust.yaml`](../../configs/ingestion/locust.yaml),
-[`configs/ingestion/mochawesome.yaml`](../../configs/ingestion/mochawesome.yaml).
+Mappings: [`<config-dir>/ingestion/locust.yaml`](../../tests/example_sut/config_dir/ingestion/locust.yaml),
+[`<config-dir>/ingestion/mochawesome.yaml`](../../tests/example_sut/config_dir/ingestion/mochawesome.yaml).
 Only the `.html` files are read; the `.json` files next to the Cypress
 examples are not used.
 
@@ -35,7 +35,7 @@ The item key must be unique within a file and stable across runs, because
 How to add a report is in the README:
 [Adding a report](../../README.md#adding-a-report). In short: put the files
 under `data/raw/reports/`, add one entry per report to `data.reports` in
-`configs/application/local.yaml` with one `{path, source}` per gate, and
+`<config-dir>/application/local.yaml` with one `{path, source}` per gate, and
 start the agent.
 
 What happens at startup (`src/application/use_cases/import_reports.py`):
@@ -132,11 +132,11 @@ follow [Adding a gate type](add_gate.md) instead.
    extractor can read it (`js_assignment` or `attribute`). Find the
    timestamp and a unique, stable key per item (transaction or test).
    Collect real files of passing and failing runs.
-2. **Write `configs/ingestion/<source>.yaml`.** Copy the mapping of the
+2. **Write `<config-dir>/ingestion/<source>.yaml`.** Copy the mapping of the
    gate's existing source and replace the paths. State every field; use
    `null` where the tool has no value. Units must match the gate's targets
    (e.g. `ms`, `%`), otherwise the metric becomes `unknown`.
-3. **Register it** in `configs/application/local.yaml` under
+3. **Register it** in `<config-dir>/application/local.yaml` under
    `ingestion.mappings` and use the source name in `data.reports`.
 4. **Test it.** Add the mapping to the load tests in
    `tests/configs/ingestion/test_html_mapping.py` and an ingestion test with
