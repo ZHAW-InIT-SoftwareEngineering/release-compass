@@ -10,7 +10,7 @@ from src.adapters.outbound.ontology.release_compass_ontology import (
     report_iri,
 )
 from src.domain.gates.gate import Gate
-from src.domain.gates.performance.measurements import SUPPORTED
+from src.domain.gates.performance.measurements import KIND
 from tests.adapters.outbound.ontology.examples import REPORT_ID, performance_gate
 
 
@@ -34,7 +34,10 @@ class GateTriplesTests(unittest.TestCase):
         # Per transaction for each supported statistic; throughput once overall.
         transactions, statistics = (
             3,
-            sum(len(SUPPORTED[name]) for name in ("response_time", "request_outcomes")),
+            sum(
+                len(KIND.supported[name])
+                for name in ("response_time", "request_outcomes")
+            ),
         )
         metrics = set(self.graph.objects(self.gate, RELEASE_COMPASS.produces_metric))
         self.assertEqual(len(metrics), transactions * statistics + 1)

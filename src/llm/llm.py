@@ -1,15 +1,15 @@
+from pathlib import Path
+
 from langchain_openai import ChatOpenAI
 
-from src.configs.env import ENV_FILE, read_env_file
+from src.configs.env import read_env_file
 from src.configs.llm.llm_config import LLMConfig
 
-_ENV_FILE = ENV_FILE
 
-
-def init_llm(llm_config: LLMConfig) -> ChatOpenAI:
-    api_key = read_env_file(llm_config.api_key_env, _ENV_FILE)
+def init_llm(llm_config: LLMConfig, env_file: Path) -> ChatOpenAI:
+    api_key = read_env_file(llm_config.api_key_env, env_file)
     if not api_key:
-        raise RuntimeError(f"Missing {llm_config.api_key_env} in {_ENV_FILE}")
+        raise RuntimeError(f"Missing {llm_config.api_key_env} in {env_file}")
 
     return ChatOpenAI(
         model=llm_config.model_name,

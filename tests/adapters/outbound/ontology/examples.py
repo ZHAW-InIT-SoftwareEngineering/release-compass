@@ -46,12 +46,15 @@ def performance_gate() -> PerformanceGate:
 def report(**overrides) -> Report:
     values: dict = {
         "report_id": REPORT_ID,
-        "source_path": "data/raw/report.html",
         "generated_at_date": "2026-11-09",
         "generated_at_time": "14:03:00",
         "source_fingerprint": "9b1c",
         "ingestion_sequence": 4,
-        "source_paths": ["data/raw/report.html", "data/raw/renamed.html"],
+        "source_paths": [
+            "data/raw/report.html",
+            "data/raw/renamed.html",
+            "data/raw/report.html",
+        ],
         "gates": [performance_gate()],
     }
     return Report(**(values | overrides))

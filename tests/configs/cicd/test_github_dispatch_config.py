@@ -1,5 +1,4 @@
 import unittest
-from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -7,11 +6,12 @@ from src.configs.cicd.github_dispatch_config import (
     GitHubDispatchConfig,
     load_github_dispatch_config,
 )
+from tests.example_sut import CONFIG_DIR
 
 
 class GitHubDispatchConfigTests(unittest.TestCase):
     def test_project_config_targets_the_teastore_dummy_workflow(self):
-        config = load_github_dispatch_config(Path("configs/cicd/github_dispatch.yaml"))
+        config = load_github_dispatch_config(CONFIG_DIR / "cicd/github_dispatch.yaml")
         self.assertEqual(config.owner, "ZHAW-InIT-SoftwareEngineering")
         self.assertEqual(config.repo, "TeaStore_internal")
         self.assertEqual(config.event_type, "dummy-trigger")

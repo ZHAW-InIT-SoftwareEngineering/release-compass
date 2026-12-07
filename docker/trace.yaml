@@ -1,4 +1,4 @@
-# Replaces configs/trace/trace.yaml inside the container: Phoenix runs as its
+# Replaces /config/trace/trace.yaml inside the container: Phoenix runs as its
 # own compose service, so the agent exports to it instead of starting one.
 enabled: true
 auto_start: false

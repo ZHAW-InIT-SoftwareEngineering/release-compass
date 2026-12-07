@@ -23,11 +23,10 @@ class LLMConfigTests(unittest.TestCase):
             env_file = Path(directory) / ".env"
             env_file.write_text('OPENROUTER_API_KEY="file-key"\n', encoding="utf-8")
             with (
-                patch.object(llm_module, "_ENV_FILE", env_file),
                 patch.dict(os.environ, {"OPENROUTER_API_KEY": "shell-key"}),
                 patch.object(llm_module, "ChatOpenAI") as chat_openai,
             ):
-                llm_module.init_llm(self.config)
+                llm_module.init_llm(self.config, env_file)
 
             self.assertEqual(
                 chat_openai.call_args.kwargs["api_key"].get_secret_value(), "file-key"
@@ -37,11 +36,10 @@ class LLMConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             env_file = Path(directory) / ".env"
             with (
-                patch.object(llm_module, "_ENV_FILE", env_file),
                 patch.dict(os.environ, {"OPENROUTER_API_KEY": "shell-key"}),
                 self.assertRaisesRegex(RuntimeError, "Missing OPENROUTER_API_KEY"),
             ):
-                llm_module.init_llm(self.config)
+                llm_module.init_llm(self.config, env_file)
 
 
 if __name__ == "__main__":

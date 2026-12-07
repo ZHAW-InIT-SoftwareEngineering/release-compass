@@ -55,7 +55,7 @@ def _assess(measurement: Measurement, target: MetricTarget) -> SourceAssessment:
         )
 
     if measurement.weight == 0:
-        return result(None, excluded=True, reason="No observations")
+        return result(None, excluded=True, reason="Zero weight")
     if measurement.value is None or measurement.weight is None:
         return result(None, reason="Missing measured value")
     if measurement.unit != target.unit:

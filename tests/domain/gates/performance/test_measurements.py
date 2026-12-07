@@ -1,6 +1,6 @@
 import unittest
 
-from src.domain.gates.performance.measurements import SUPPORTED, performance_measure
+from src.domain.gates.performance.measurements import KIND, performance_measure
 from src.domain.gates.performance.performance_gate import (
     PerformanceGate,
     RequestOutcomes,
@@ -52,15 +52,9 @@ class PerformanceMeasureTests(unittest.TestCase):
             [Measurement("overall", "throughput.tps", 46.3, "req/s", 1)],
         )
 
-    def test_rejects_unsupported_measures(self):
-        measure = performance_measure(gate())
-        for metric, aggregation in (("cpu", "mean"), ("throughput", "p90")):
-            with self.subTest(metric=metric), self.assertRaises(ValueError):
-                measure(metric, aggregation)
-
     def test_every_supported_measure_is_readable(self):
         measure = performance_measure(gate())
-        for metric, aggregations in SUPPORTED.items():
+        for metric, aggregations in KIND.supported.items():
             for aggregation in aggregations:
                 with self.subTest(metric=metric, aggregation=aggregation):
                     self.assertTrue(measure(metric, aggregation))

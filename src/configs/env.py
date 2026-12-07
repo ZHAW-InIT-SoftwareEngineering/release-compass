@@ -1,13 +1,15 @@
-"""Read secrets only from the project's .env file; shell values are ignored."""
+"""Read secrets only from the given .env file; shell values are ignored.
+
+The file is the config dir's `.env` (ADR 0019), passed in by the composition
+root, so no caller silently falls back to another file.
+"""
 
 from pathlib import Path
 
 from pydantic import SecretStr
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
-
-def read_env_file(name: str, env_file: Path = ENV_FILE) -> SecretStr | None:
+def read_env_file(name: str, env_file: Path) -> SecretStr | None:
     if not env_file.is_file():
         return None
 

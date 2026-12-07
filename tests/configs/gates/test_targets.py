@@ -1,14 +1,11 @@
 import unittest
-from pathlib import Path
 
 from pydantic import ValidationError
 
 from src.configs.gates.targets import GateTargetsConfig, load_gate_targets_config
+from tests.example_sut import CONFIG_DIR
 
-CONFIG = (
-    Path(__file__).resolve().parents[3]
-    / "configs/gates/performance/performance_gate.yaml"
-)
+CONFIG = CONFIG_DIR / "gates/performance/performance_gate.yaml"
 
 
 class GateTargetsConfigTests(unittest.TestCase):

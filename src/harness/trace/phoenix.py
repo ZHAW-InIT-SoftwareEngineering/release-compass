@@ -11,7 +11,6 @@ from urllib.request import ProxyHandler, build_opener
 
 from src.configs.trace.trace_config import TraceConfig
 
-PHOENIX_LOG_PATH = Path("data/harness/phoenix.log")
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -25,7 +24,7 @@ def _is_ready(url: str) -> bool:
 
 
 @contextmanager
-def phoenix_server(config: TraceConfig) -> Generator[None]:
+def phoenix_server(config: TraceConfig, log_path: Path) -> Generator[None]:
     """Reuse a ready local server or start one and stop it after spans flush."""
     endpoint = config.endpoint
     if (
@@ -46,8 +45,8 @@ def phoenix_server(config: TraceConfig) -> Generator[None]:
         yield
         return
 
-    PHOENIX_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with PHOENIX_LOG_PATH.open("a", encoding="utf-8") as log:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as log:
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -65,17 +64,13 @@ def phoenix_server(config: TraceConfig) -> Generator[None]:
             start_new_session=True,
         )
         try:
-            print(f"Starting Phoenix at {origin} (log: {PHOENIX_LOG_PATH})")
+            print(f"Starting Phoenix at {origin} (log: {log_path})")
             deadline = monotonic() + config.startup_timeout_seconds
             while not _is_ready(ready_url):
                 if process.poll() is not None:
-                    raise RuntimeError(
-                        f"Phoenix exited during startup; see {PHOENIX_LOG_PATH}"
-                    )
+                    raise RuntimeError(f"Phoenix exited during startup; see {log_path}")
                 if monotonic() >= deadline:
-                    raise RuntimeError(
-                        f"Phoenix startup timed out; see {PHOENIX_LOG_PATH}"
-                    )
+                    raise RuntimeError(f"Phoenix startup timed out; see {log_path}")
                 sleep(0.2)
             yield
         finally:

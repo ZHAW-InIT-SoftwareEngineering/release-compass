@@ -1,8 +1,12 @@
+import io
+import tempfile
 import unittest
+from contextlib import redirect_stderr
 from unittest.mock import Mock, patch
 
 from src.harness.conversation import ApprovalRequest, TurnResult
-from src.main import run_chat
+from src.main import parse_config_dir, run_chat
+from tests.example_sut import CONFIG_DIR
 
 REQUEST = ApprovalRequest(
     interrupt_id="pending",
@@ -62,6 +66,27 @@ class RunChatTests(unittest.TestCase):
             [{"pending": False}, {"pending": True}],
         )
         self.assertEqual(output[-1], "Assistant: Deployed")
+
+
+class ParseConfigDirTests(unittest.TestCase):
+    def parse_error(self, argv):
+        stderr = io.StringIO()
+        with redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+            parse_config_dir(argv)
+        self.assertEqual(raised.exception.code, 2)
+        return stderr.getvalue()
+
+    def test_returns_absolute_config_dir(self):
+        config_dir = parse_config_dir(["--config-dir", str(CONFIG_DIR)])
+        self.assertEqual(config_dir.root, CONFIG_DIR)
+
+    def test_requires_config_dir(self):
+        self.assertIn("--config-dir", self.parse_error([]))
+
+    def test_rejects_folder_without_local_yaml(self):
+        with tempfile.TemporaryDirectory() as directory:
+            error = self.parse_error(["--config-dir", directory])
+        self.assertIn("No application/local.yaml", error)
 
 
 if __name__ == "__main__":

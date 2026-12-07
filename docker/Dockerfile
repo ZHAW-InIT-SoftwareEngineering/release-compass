@@ -16,10 +16,10 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-install-project
 
-COPY configs ./configs
 COPY src ./src
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-# .env and data/ are mounted at runtime, never baked into the image.
-CMD ["python", "-m", "src.main"]
+# The config dir of the system under test (config, reports, .env, data/) is
+# mounted at /config at runtime, never baked into the image (ADR 0019).
+ENTRYPOINT ["python", "-m", "src.main", "--config-dir", "/config"]
