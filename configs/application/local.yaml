@@ -107,3 +107,4 @@ data:
         functionality:
           path: data/raw/reports/example_reports/TeaStoreReports/Cypress_Mocha/Cypress_TeaStore_Report_Removed_AddCartFunction.html
           source: mochawesome
+    
