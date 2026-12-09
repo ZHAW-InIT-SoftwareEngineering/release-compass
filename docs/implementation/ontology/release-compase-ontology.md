@@ -68,7 +68,7 @@ classDiagram
         +release-compass:statistic xsd:string
         +release-compass:value xsd:decimal
         +release-compass:unit xsd:string
-        +release-compass:request_count xsd:decimal
+        +release-compass:weight xsd:decimal
         +release-compass:field_path xsd:string
         +release-compass:meets_target xsd:boolean
         +release-compass:excluded_reason xsd:string
@@ -139,15 +139,17 @@ Changes from the sketch:
   assessment file of their version, never with the report facts. The gate
   outcome comes from Python scoring (`combine_outcomes`).
 - **Traceable measurements.** A metric stores exactly what scoring reads
-  (`src/domain/gates/performance/measurements.py`): `metric_name`,
-  `statistic`, `value`, `unit`, `request_count` (the scoring weight) and
-  `field_path`, its location in the parsed report. `gate_type` names the
-  gate; `source_name` names the transaction, or `overall` for run metrics.
+  (`src/domain/gates/<gate>/measurements.py`): `metric_name`,
+  `statistic`, `value`, `unit`, `weight` (request count of a transaction,
+  1 per executed test) and `field_path`, its location in the parsed report.
+  `gate_type` names the gate; `source_name` names the transaction or test, or
+  `overall` for run metrics.
 - **Provenance and exclusions.** `release-compass:source_fingerprint` and
-  `release-compass:source_path` identify a report's HTML source (ADR 0008).
+  `release-compass:source_path` identify a report's source files, one per
+  gate run (ADR 0008, ADR 0018).
   `release-compass:metric_name` names what a metric measures, and
   `release-compass:excluded_reason` records why a metric was left out of
-  scoring, e.g. a zero-request transaction (ADR 0012).
+  scoring, e.g. a zero-request transaction or a skipped test (ADR 0012).
 - **Metric is a measurement.** It is produced by one gate run
   (`release-compass:produces_metric`, `1:*`), not shared `n:n` between gates.
 - **Metric maps directly to Source.** `ai2core:Observable` is removed.

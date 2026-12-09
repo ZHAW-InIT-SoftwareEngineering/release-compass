@@ -10,7 +10,7 @@ from src.adapters.outbound.ontology.turtle_kb import (
     TurtleKB,
     assessment_file,
 )
-from src.domain.gates.performance.measurements import SUPPORTED, performance_measure
+from src.domain.gates.performance.measurements import KIND, performance_measure
 from tests.adapters.outbound.ontology.examples import (
     POLICY,
     REPORT_ID,
@@ -84,7 +84,7 @@ class TurtleKBTests(unittest.TestCase):
         self.store_example()
         kb = self.reopen()
         measure = performance_measure(performance_gate())
-        for metric, statistics in SUPPORTED.items():
+        for metric, statistics in KIND.supported.items():
             for statistic in statistics:
                 with self.subTest(metric=metric, statistic=statistic):
                     self.assertEqual(

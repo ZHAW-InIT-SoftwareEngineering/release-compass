@@ -4,32 +4,28 @@ Every store keeps exactly the measurements scoring can request, so adapters
 read them from here instead of knowing individual gates.
 """
 
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterator
 from typing import Any
 
-from src.domain.gates.gate import Gate
+from src.domain.gates.functionality import measurements as functionality
+from src.domain.gates.gate import Gate, GateKind
 from src.domain.gates.performance import measurements as performance
-from src.domain.gates.performance.performance_gate import PerformanceGate
-from src.domain.scoring import Measure, Measurement
+from src.domain.scoring import Measurement
 
-
-@dataclass(frozen=True)
-class GateKind:
-    name: str
-    measure: Callable[[Any], Measure]
-    # Metric -> statistics a target may name.
-    supported: Mapping[str, tuple[str, ...]]
-
-
-GATE_KINDS: dict[type[Gate], GateKind] = {
-    PerformanceGate: GateKind(
-        performance.GATE_TYPE, performance.performance_measure, performance.SUPPORTED
-    ),
+GATE_KINDS: dict[type[Gate], GateKind[Any]] = {
+    kind.gate: kind for kind in (performance.KIND, functionality.KIND)
 }
 
 
-def gate_kind(gate: Gate) -> GateKind:
+def gate_class(gate_type: str) -> type[Gate]:
+    """The domain gate filled by sources mapped to ``gate_type``."""
+    for kind in GATE_KINDS.values():
+        if kind.name == gate_type:
+            return kind.gate
+    raise ValueError(f"Unsupported gate type {gate_type!r}")
+
+
+def gate_kind(gate: Gate) -> GateKind[Any]:
     try:
         return GATE_KINDS[type(gate)]
     except KeyError:

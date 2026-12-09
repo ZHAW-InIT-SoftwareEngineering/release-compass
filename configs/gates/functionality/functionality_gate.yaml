@@ -1,0 +1,7 @@
+# Functionality gate targets (ADR 0017). Each executed test is measured as
+# 100 % (passed) or 0 % (failed); pending and skipped tests are not scored.
+# `score` is the share of executed tests that must meet the target.
+metrics:
+  test_outcomes:
+    target: { aggregation: pass_rate_percent, unit: "%", min: 100, max: null }
+    score: 1.0  # adjustable, e.g. 0.95

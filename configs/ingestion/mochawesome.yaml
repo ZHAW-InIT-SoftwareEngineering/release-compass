@@ -1,0 +1,34 @@
+# Mochawesome HTML report (data-raw attribute, e.g. from Cypress) ->
+# functionality gate (ADR 0017).
+# Every key is required; null means Mochawesome does not provide the value.
+# Path syntax: src/adapters/outbound/json_path.py
+
+extractor:
+  kind: attribute
+  attribute: data-raw
+
+report:
+  generated_at_date: { transform: date_of, args: [stats.end] }
+  generated_at_time: { transform: time_of, args: [stats.end] }
+
+gates:
+  functionality:
+    test_outcomes:
+      tests: stats.tests
+      passed: stats.passes
+      failed: stats.failures
+      pending: stats.pending
+      skipped: stats.skipped
+    tests:
+      # Suites nest to any depth; tests may also sit directly in a spec file.
+      for_each: results..tests
+      key: fullTitle
+      item:
+        name: fullTitle
+        passed: pass
+        failed: fail
+        pending: pending
+        skipped: skipped
+        duration_ms: duration
+        supporting_evidence:
+          error: err

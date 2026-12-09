@@ -8,9 +8,13 @@ from uuid import UUID
 
 from src.adapters.outbound.ontology.turtle_kb import TurtleKB
 from src.adapters.outbound.sqlite.sqlite_db import SQLiteDB
-from src.application.performance_assessment import build_performance_assessment_service
+from src.application.gate_assessment import build_assessment_service
 from src.application.use_cases.assess_reports import AssessmentService
 from src.domain.assessment import GateDefinition
+from src.domain.gates.functionality.functionality_gate import (
+    FunctionalityGate,
+    TestCaseResult,
+)
 from src.domain.gates.performance.performance_gate import (
     PerformanceGate,
     RequestOutcomes,
@@ -42,6 +46,26 @@ WHERE {
 }
 """
 
+KB_GATE_OUTCOMES = """
+SELECT ?outcome ?gate_type ?gate_outcome
+WHERE {
+    ?report ai2core:has_id ?id ;
+            release-compass:outcome ?outcome .
+    OPTIONAL {
+        ?report release-compass:contains_gate ?gate .
+        ?gate release-compass:gate_type ?gate_type .
+        OPTIONAL { ?gate release-compass:outcome ?gate_outcome }
+    }
+}
+"""
+
+SQLITE_GATE_OUTCOMES = """
+SELECT r.outcome, g.gate_type, g.outcome
+FROM report_assessments r
+LEFT JOIN gate_assessments g ON g.version = r.version AND g.report_id = r.report_id
+WHERE r.version = ? AND r.report_id = ?
+"""
+
 SQLITE_DERIVED = """
 SELECT r.outcome, r.is_root, r.previous_report_id, r.baseline_report_id,
        g.outcome, g.baseline_report_id
@@ -63,6 +87,25 @@ def targets(score=0.8):
             "throughput", "tps", "req/s", TargetRange(40, None), score
         ),
     }
+
+
+def functionality_targets(score=1.0):
+    return {
+        "test_outcomes": MetricTarget(
+            "test_outcomes", "pass_rate_percent", "%", TargetRange(100, None), score
+        )
+    }
+
+
+def tested_gate(passed=3, failed=0):
+    """A functionality gate with ``passed`` passing and ``failed`` failing tests."""
+    tests = [
+        TestCaseResult(f"pass {n}", True, False, False, False) for n in range(passed)
+    ]
+    tests += [
+        TestCaseResult(f"fail {n}", False, True, False, False) for n in range(failed)
+    ]
+    return FunctionalityGate(tests={test.name: test for test in tests})
 
 
 def scored_gate(score=0.9):
@@ -97,6 +140,10 @@ class AssessmentContract(unittest.TestCase):
     def derived(self, version: str, report_id: UUID) -> dict:
         raise NotImplementedError
 
+    def outcomes(self, version: str, report_id: UUID) -> tuple[str, dict[str, str]]:
+        """The report outcome and the outcome of each of its gates."""
+        raise NotImplementedError
+
     def add(self, *gates, time="08:00:00") -> UUID:
         self.sequence += 1
         report = Report(
@@ -111,11 +158,46 @@ class AssessmentContract(unittest.TestCase):
         return report.report_id
 
     def assess(self, gate_targets=None) -> AssessmentService:
-        service = build_performance_assessment_service(
-            self.store, gate_targets or targets()
+        service = build_assessment_service(
+            self.store, {"performance": gate_targets or targets()}
         )
         service.prepare()
         return service
+
+    def assess_both(self, score=1.0) -> str:
+        service = build_assessment_service(
+            self.store,
+            {"performance": targets(), "functionality": functionality_targets(score)},
+        )
+        service.prepare()
+        return service.version
+
+    def test_report_passes_only_with_every_required_gate_passing(self):
+        passing = self.add(scored_gate(), tested_gate())
+        failing = self.add(scored_gate(), tested_gate(3, 1), time="09:00:00")
+        partial = self.add(tested_gate(), time="10:00:00")
+        version = self.assess_both()
+
+        self.assertEqual(
+            self.outcomes(version, passing),
+            ("pass", {"performance": "pass", "functionality": "pass"}),
+        )
+        self.assertEqual(
+            self.outcomes(version, failing),
+            ("fail", {"performance": "pass", "functionality": "fail"}),
+        )
+        self.assertEqual(
+            self.outcomes(version, partial), ("unknown", {"functionality": "pass"})
+        )
+
+    def test_functionality_threshold_is_configurable(self):
+        current = self.add(scored_gate(), tested_gate(3, 1))
+        self.assertEqual(self.outcomes(self.assess_both(0.75), current)[0], "pass")
+        self.assertEqual(self.outcomes(self.assess_both(0.8), current)[0], "fail")
+
+    def test_rejects_unsupported_gate_types(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported gate type 'security'"):
+            build_assessment_service(self.store, {"security": targets()})
 
     def test_failed_report_stays_in_history_but_never_becomes_baseline(self):
         first = self.add(scored_gate())
@@ -242,6 +324,19 @@ class KnowledgeBaseAssessmentTests(AssessmentContract):
             "gate_baseline": identifier("gate_baseline"),
         }
 
+    def outcomes(self, version, report_id):
+        self.store.open_assessment(version)
+        rows = self.store.select(KB_GATE_OUTCOMES, {"id": str(report_id)})
+
+        def name(value):
+            return str(value).rsplit("#")[-1]
+
+        return name(rows[0]["outcome"]), {
+            str(row["gate_type"]): name(row["gate_outcome"])
+            for row in rows
+            if "gate_type" in row
+        }
+
 
 class SQLiteAssessmentTests(AssessmentContract):
     def open_store(self):
@@ -266,6 +361,13 @@ class SQLiteAssessmentTests(AssessmentContract):
             "gate_outcome": gate_outcome,
             "gate_baseline": identifier(gate_baseline),
         }
+
+    def outcomes(self, version, report_id):
+        connection = sqlite3.connect(self.directory / "reports.sqlite3")
+        self.addCleanup(connection.close)
+        rows = connection.execute(SQLITE_GATE_OUTCOMES, (version, str(report_id)))
+        rows = list(rows)
+        return rows[0][0], {gate: outcome for _, gate, outcome in rows if gate}
 
 
 def load_tests(loader, tests, pattern):
